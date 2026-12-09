@@ -64,7 +64,16 @@ describe('buildFacturXml', () => {
     for (const tag of ['rsm:ExchangedDocumentContext', 'rsm:ExchangedDocument', 'rsm:SupplyChainTradeTransaction', 'ram:ApplicableHeaderTradeAgreement', 'ram:ApplicableHeaderTradeSettlement']) {
       expect(xml).toContain(`<${tag}>`);
     }
-    expect(values(xml, 'ID')[0]).toBe('urn:cen.eu:en16931:2017');
+    expect(values(xml, 'ID')[1]).toBe('urn:cen.eu:en16931:2017');
+  });
+
+  it('indique le mode de facturation BT-23 (BR-FR-08) selon la nature des lignes et l’acompte', () => {
+    const mode = (inv: FacturXInvoice) => values(buildFacturXml(inv), 'ID')[0];
+    const only = (type: string) => ({ ...snapshot, items: snapshot.items.map((i) => ({ ...i, type })) });
+    expect(mode({ ...invoice, depositPaidCents: 0 })).toBe('M1');
+    expect(mode({ ...invoice, depositPaidCents: 5000 })).toBe('M4');
+    expect(mode({ ...invoice, depositPaidCents: 0, snapshot: only('LABOR') })).toBe('S1');
+    expect(mode({ ...invoice, depositPaidCents: 0, snapshot: only('MATERIAL') })).toBe('B1');
     expect(xml).toMatch(/<ram:ID>FAC-2026-0001<\/ram:ID>\s*<ram:TypeCode>380<\/ram:TypeCode>/);
     expect(xml).toContain('<udt:DateTimeString format="102">20261209</udt:DateTimeString>');
     expect(xml).toContain('<ram:DueDateDateTime><udt:DateTimeString format="102">20270108</udt:DateTimeString></ram:DueDateDateTime>');

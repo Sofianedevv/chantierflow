@@ -63,6 +63,13 @@ function party(
 }
 
 /** XML Cross Industry Invoice (UN/CEFACT D16B) embarqué dans le PDF Factur-X. Montants issus du snapshot figé, jamais recalculés. */
+/** Mode de facturation BT-23 (BR-FR-08) : B biens, S services, M mixte ; 1 dépôt simple, 4 facture définitive après acompte. */
+function billingMode(inv: FacturXInvoice): string {
+  const types = new Set(inv.snapshot.items.map((i) => i.type));
+  const nature = types.has('MATERIAL') ? (types.has('LABOR') ? 'M' : 'B') : 'S';
+  return nature + (inv.depositPaidCents ? '4' : '1');
+}
+
 export function buildFacturXml(inv: FacturXInvoice): string {
   const s = inv.snapshot;
   const t = s.totals;
@@ -107,7 +114,7 @@ export function buildFacturXml(inv: FacturXInvoice): string {
     ' xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100"',
     ' xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"',
     ' xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">',
-    `<rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>${FACTURX_PROFILE}</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>`,
+    `<rsm:ExchangedDocumentContext><ram:BusinessProcessSpecifiedDocumentContextParameter><ram:ID>${billingMode(inv)}</ram:ID></ram:BusinessProcessSpecifiedDocumentContextParameter><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>${FACTURX_PROFILE}</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>`,
     '<rsm:ExchangedDocument>',
     el('ID', inv.reference),
     // 380 : facture commerciale ; 381 : avoir.

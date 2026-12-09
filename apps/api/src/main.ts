@@ -4,7 +4,7 @@ import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true }); // rawBody : signature Stripe vérifiée sur les octets reçus
   configureApp(app);
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3001);

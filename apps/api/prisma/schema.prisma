@@ -83,6 +83,8 @@ model Organization {
   id                    String    @id @default(uuid())
   name                  String
   siret                 String?   @unique
+  // Adresse de facturation électronique dans l'annuaire de la réforme (BT-34) ; null : le SIREN.
+  eInvoiceAddress       String?   @map("e_invoice_address")
   // Coordonnées affichées au client sur le portail.
   phone                 String?
   email                 String?
@@ -135,17 +137,19 @@ model User {
 }
 
 model Client {
-  id             String     @id @default(uuid())
-  organizationId String     @map("organization_id")
-  type           ClientType @default(INDIVIDUAL)
-  name           String
-  email          String?
-  phone          String?
-  address        String?
+  id              String     @id @default(uuid())
+  organizationId  String     @map("organization_id")
+  type            ClientType @default(INDIVIDUAL)
+  name            String
+  email           String?
+  phone           String?
+  address         String?
   // Obligatoire pour un COMPANY, absent pour un INDIVIDUAL (CHECK SQL).
-  siret          String?
-  createdAt      DateTime   @default(now()) @map("created_at")
-  updatedAt      DateTime   @updatedAt @map("updated_at")
+  siret           String?
+  // Adresse publiée par le client dans l'annuaire de la réforme (BT-49) ; null : son SIREN.
+  eInvoiceAddress String?    @map("e_invoice_address")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
 
   organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   quotes        Quote[]

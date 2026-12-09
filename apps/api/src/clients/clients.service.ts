@@ -2,9 +2,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { formatInvoiceNumber, type ClientInput } from '@chantierflow/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-const clientSelect = { id: true, type: true, name: true, email: true, phone: true, address: true, siret: true } as const;
+const clientSelect = { id: true, type: true, name: true, email: true, phone: true, address: true, siret: true, eInvoiceAddress: true } as const;
 
-/** Chaînes vides du formulaire -> null ; le SIRET n'est conservé que pour un professionnel. */
+/** Chaînes vides du formulaire -> null ; SIRET et adresse électronique ne sont conservés que pour un professionnel. */
 const toData = (input: ClientInput) => ({
   type: input.type,
   name: input.name,
@@ -12,6 +12,7 @@ const toData = (input: ClientInput) => ({
   phone: input.phone || null,
   address: input.address || null,
   siret: input.type === 'COMPANY' ? input.siret || null : null,
+  eInvoiceAddress: input.type === 'COMPANY' ? input.eInvoiceAddress || null : null,
 });
 
 @Injectable()

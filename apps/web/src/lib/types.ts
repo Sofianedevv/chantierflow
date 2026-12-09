@@ -1,6 +1,6 @@
 import type { AuthUser, ClientType, DepositMethod, EInvoiceStatus, InvoiceKind, QuoteItemType, QuoteStatus } from "@chantierflow/shared";
 
-export type Client = { id: string; name: string; type?: ClientType; siret?: string | null; email?: string | null; phone?: string | null; address?: string | null };
+export type Client = { id: string; name: string; type?: ClientType; siret?: string | null; eInvoiceAddress?: string | null; email?: string | null; phone?: string | null; address?: string | null };
 export type QuoteItem = { type: QuoteItemType; label: string; quantityMilli: number; unitPriceCents: number; vatRateBp: number; discountBp: number; totalHtCents?: number };
 export type Quote = {
   id: string;
@@ -45,6 +45,7 @@ export type Organization = {
   name: string;
   legalForm: string | null;
   siret: string | null;
+  eInvoiceAddress: string | null;
   vatNumber: string | null;
   vatExempt: boolean;
   phone: string | null;

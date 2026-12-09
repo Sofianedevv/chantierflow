@@ -29,6 +29,7 @@ function OrganizationSettingsForm({ organization: o }: { organization: Organizat
       name: o.name,
       legalForm: o.legalForm ?? "",
       siret: o.siret ?? "",
+      eInvoiceAddress: o.eInvoiceAddress ?? "",
       vatNumber: o.vatNumber ?? "",
       vatExempt: o.vatExempt,
       phone: o.phone ?? "",
@@ -79,6 +80,12 @@ function OrganizationSettingsForm({ organization: o }: { organization: Organizat
           <input id="org-vat" className="input tabular-nums" placeholder="FR12345678901" {...register("vatNumber")} />
           {fieldError(errors.vatNumber?.message)}
         </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="org-einvoice-address">Adresse de facturation électronique</label>
+        <input id="org-einvoice-address" className="input tabular-nums" placeholder="Votre SIREN par défaut" aria-describedby="org-einvoice-address-hint" {...register("eInvoiceAddress")} />
+        <p id="org-einvoice-address-hint" className="mt-1 text-sm text-slate-600">Celle que votre plateforme agréée a publiée dans l&apos;annuaire, si elle diffère de votre SIREN.</p>
+        {fieldError(errors.eInvoiceAddress?.message)}
       </div>
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" className="mt-0.5 size-4.5 accent-brand-600" {...register("vatExempt")} />

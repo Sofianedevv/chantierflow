@@ -42,7 +42,12 @@ function tax(rateBp: number, s: CommercialDocumentSnapshot, amounts?: { base: nu
   ].filter(Boolean).join('');
 }
 
-function party(tag: 'SellerTradeParty' | 'BuyerTradeParty', p: { name: string; siret?: string | null; address?: string | null; vatNumber?: string | null }) {
+function party(
+  tag: 'SellerTradeParty' | 'BuyerTradeParty',
+  p: { name: string; siret?: string | null; eInvoiceAddress?: string | null; address?: string | null; vatNumber?: string | null },
+) {
+  // Adresse de facturation électronique de l'annuaire (BT-34 / BT-49, schemeID 0225) : celle saisie, sinon le SIREN seul.
+  const endpoint = p.eInvoiceAddress || p.siret?.slice(0, 9);
   return [
     `<ram:${tag}>`,
     // 0009 : SIRET ; 0002 : SIREN (identifiant légal attendu par l'annuaire de la réforme).
@@ -51,6 +56,7 @@ function party(tag: 'SellerTradeParty' | 'BuyerTradeParty', p: { name: string; s
     p.siret && `<ram:SpecifiedLegalOrganization>${el('ID', p.siret.slice(0, 9), ' schemeID="0002"')}</ram:SpecifiedLegalOrganization>`,
     // Adresse saisie en texte libre : une seule ligne, pays obligatoire.
     `<ram:PostalTradeAddress>${el('LineOne', p.address)}<ram:CountryID>FR</ram:CountryID></ram:PostalTradeAddress>`,
+    endpoint && `<ram:URIUniversalCommunication>${el('URIID', endpoint, ' schemeID="0225"')}</ram:URIUniversalCommunication>`,
     p.vatNumber && `<ram:SpecifiedTaxRegistration>${el('ID', p.vatNumber, ' schemeID="VA"')}</ram:SpecifiedTaxRegistration>`,
     `</ram:${tag}>`,
   ].filter(Boolean).join('');
@@ -108,6 +114,8 @@ export function buildFacturXml(inv: FacturXInvoice): string {
     `<ram:TypeCode>${inv.kind === 'CREDIT_NOTE' ? 381 : 380}</ram:TypeCode>`,
     `<ram:IssueDateTime>${date102(inv.issuedAt)}</ram:IssueDateTime>`,
     `<ram:IncludedNote>${el('Content', s.title)}</ram:IncludedNote>`,
+    // Cadre de l'opération (BR-FR-20) : B2B impose le SIREN et l'adresse 0225 de l'acheteur (BR-FR-11, BR-FR-21).
+    `<ram:IncludedNote><ram:Content>${professional ? 'B2B' : 'B2C'}</ram:Content><ram:SubjectCode>BAR</ram:SubjectCode></ram:IncludedNote>`,
     // Mentions de règlement codées (BR-FR-05), mêmes textes que le pied de page du PDF ; reprises sur l'avoir.
     ...paymentTerms(s).map((t) => `<ram:IncludedNote>${el('Content', t.text)}<ram:SubjectCode>${t.code}</ram:SubjectCode></ram:IncludedNote>`),
     '</rsm:ExchangedDocument>',
@@ -115,7 +123,7 @@ export function buildFacturXml(inv: FacturXInvoice): string {
     ...lines,
     '<ram:ApplicableHeaderTradeAgreement>',
     party('SellerTradeParty', s.organization),
-    party('BuyerTradeParty', { name: s.client.name, address: s.client.address, siret: professional ? s.client.siret : null }),
+    party('BuyerTradeParty', professional ? s.client : { name: s.client.name, address: s.client.address }),
     '</ram:ApplicableHeaderTradeAgreement>',
     '<ram:ApplicableHeaderTradeDelivery/>',
     '<ram:ApplicableHeaderTradeSettlement>',

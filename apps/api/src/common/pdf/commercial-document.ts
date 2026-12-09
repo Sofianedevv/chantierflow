@@ -8,6 +8,7 @@ export type CommercialDocumentSnapshot = {
   organization: {
     name: string;
     siret: string | null;
+    eInvoiceAddress?: string | null;
     address?: string | null;
     legalForm?: string | null;
     vatNumber?: string | null;
@@ -16,7 +17,7 @@ export type CommercialDocumentSnapshot = {
     decennialPolicyNumber?: string | null;
     decennialCoverageZone?: string | null;
   };
-  client: { name: string; email: string | null; phone: string | null; address: string | null; siret?: string | null; type?: ClientType };
+  client: { name: string; email: string | null; phone: string | null; address: string | null; siret?: string | null; eInvoiceAddress?: string | null; type?: ClientType };
   title: string;
   items: { type: string; label: string; quantityMilli: number; unitPriceCents: number; vatRateBp: number; discountBp: number; totalHtCents: number }[];
   depositRateBp: number;
@@ -52,11 +53,11 @@ export function paymentTerms(s: CommercialDocumentSnapshot): { code: 'AAB' | 'PM
 export const snapshotQuoteInclude = {
   organization: {
     select: {
-      name: true, siret: true, address: true, legalForm: true, vatNumber: true, vatExempt: true,
+      name: true, siret: true, eInvoiceAddress: true, address: true, legalForm: true, vatNumber: true, vatExempt: true,
       decennialInsurer: true, decennialPolicyNumber: true, decennialCoverageZone: true,
     },
   },
-  client: { select: { name: true, email: true, phone: true, address: true, siret: true, type: true } },
+  client: { select: { name: true, email: true, phone: true, address: true, siret: true, eInvoiceAddress: true, type: true } },
   items: { orderBy: { position: 'asc' } },
 } satisfies Prisma.QuoteInclude;
 

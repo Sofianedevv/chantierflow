@@ -83,6 +83,29 @@ describe('buildFacturXml', () => {
     expect(individual).toMatch(/<ram:BuyerTradeParty><ram:Name>SCI Les Tilleuls<\/ram:Name><ram:PostalTradeAddress>/);
   });
 
+  it("déclare les adresses de l'annuaire (schemeID 0225) : celle saisie, sinon le SIREN, jamais pour un particulier", () => {
+    const endpoint = (party: string, out: string) => out.match(new RegExp(`<ram:${party}>.*?<ram:URIID schemeID="0225">([^<]*)</ram:URIID>.*?</ram:${party}>`))?.[1];
+    expect(endpoint('SellerTradeParty', xml)).toBe('845123456');
+    expect(endpoint('BuyerTradeParty', xml)).toBe('412345678');
+    expect(xml).toContain('<ram:IncludedNote><ram:Content>B2B</ram:Content><ram:SubjectCode>BAR</ram:SubjectCode></ram:IncludedNote>');
+
+    const routed = buildFacturXml({
+      ...invoice,
+      snapshot: {
+        ...snapshot,
+        organization: { ...snapshot.organization, eInvoiceAddress: '845123456_84512345600017' },
+        client: { ...snapshot.client, eInvoiceAddress: '412345678_41234567800021_COMPTA' },
+      },
+    });
+    expect(endpoint('SellerTradeParty', routed)).toBe('845123456_84512345600017');
+    expect(endpoint('BuyerTradeParty', routed)).toBe('412345678_41234567800021_COMPTA');
+
+    // Adresse restée sur la fiche d'un client repassé en particulier : ignorée.
+    const individual = buildFacturXml({ ...invoice, snapshot: { ...snapshot, client: { ...snapshot.client, type: 'INDIVIDUAL', siret: null, eInvoiceAddress: '412345678' } } });
+    expect(endpoint('BuyerTradeParty', individual)).toBeUndefined();
+    expect(individual).toContain('<ram:Content>B2C</ram:Content><ram:SubjectCode>BAR</ram:SubjectCode>');
+  });
+
   it('ventile la TVA à 20 %, 10 % et 5,5 % avec la remise globale répartie par taux', () => {
     const breakdown = [...xml.matchAll(/<ram:ApplicableTradeTax><ram:CalculatedAmount>([\d.]+)<\/ram:CalculatedAmount><ram:TypeCode>VAT<\/ram:TypeCode><ram:BasisAmount>([\d.]+)<\/ram:BasisAmount><ram:CategoryCode>S<\/ram:CategoryCode><ram:RateApplicablePercent>([\d.]+)</g)]
       .map(([, vat, base, rate]) => [rate, base, vat]);
@@ -112,9 +135,9 @@ describe('buildFacturXml', () => {
 
   it('reprend les mentions de règlement codées AAB, PMD et PMT (BR-FR-05), sans indemnité de 40 € pour un particulier', () => {
     const notes = [...xml.matchAll(/<ram:IncludedNote><ram:Content>([^<]*)<\/ram:Content><ram:SubjectCode>(\w+)<\/ram:SubjectCode>/g)].map(([, text, code]) => [code, text]);
-    expect(notes.map(([code]) => code)).toEqual(['AAB', 'PMD', 'PMT']);
-    expect(notes[2][1]).toContain('40 €');
-    expect(notes[1][1]).toContain('majoré de 10 points');
+    expect(notes.map(([code]) => code)).toEqual(['BAR', 'AAB', 'PMD', 'PMT']);
+    expect(notes[3][1]).toContain('40 €');
+    expect(notes[2][1]).toContain('majoré de 10 points');
     const individual = buildFacturXml({ ...invoice, snapshot: { ...snapshot, client: { ...snapshot.client, type: 'INDIVIDUAL', siret: null } } });
     expect(individual).toContain('<ram:SubjectCode>PMD</ram:SubjectCode>');
     expect(individual).not.toContain('PMT');

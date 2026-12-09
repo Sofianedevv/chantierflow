@@ -118,6 +118,9 @@ model Quote {
   sentAt           DateTime?   @map("sent_at")
   signedAt         DateTime?   @map("signed_at")
   depositPaidAt    DateTime?   @map("deposit_paid_at")
+  // Signature électronique simple depuis le portail client (horodatage : signedAt).
+  signerName       String?     @map("signer_name")
+  signerIp         String?     @map("signer_ip")
   createdAt        DateTime    @default(now()) @map("created_at")
   updatedAt        DateTime    @updatedAt @map("updated_at")
 
@@ -238,4 +241,13 @@ model SignedToken {
   @@index([quoteId])
   @@index([organizationId, expiresAt])
   @@map("signed_tokens")
+}
+
+// Événements Stripe déjà appliqués : la clé primaire garantit qu'un événement rejoué n'est traité qu'une fois.
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("stripe_events")
 }

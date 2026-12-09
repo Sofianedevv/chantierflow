@@ -37,3 +37,10 @@ export type ChangeQuoteStatusInput = z.infer<typeof changeQuoteStatusSchema>;
 /** Numéro affiché d'une facture : FAC-<année d'émission>-<séquence de l'organisation sur 4 chiffres>. */
 export const formatInvoiceNumber = (number: number, issuedAt: Date): string =>
   `FAC-${issuedAt.getFullYear()}-${String(number).padStart(4, '0')}`;
+
+/** Signature électronique simple depuis le portail client : le consentement explicite est obligatoire. */
+export const signQuoteSchema = z.object({
+  signerName: z.string().trim().min(1).max(120),
+  consent: z.literal(true, { error: 'Le consentement à la signature électronique est obligatoire' }),
+});
+export type SignQuoteInput = z.infer<typeof signQuoteSchema>;

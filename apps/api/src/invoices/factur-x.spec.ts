@@ -1,9 +1,9 @@
 import { inflateSync } from 'node:zlib';
 import { computeQuoteTotals } from '@chantierflow/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CommercialDocumentSnapshot } from '../common/pdf/commercial-document.js';
 import { renderCommercialPdf } from '../common/pdf/commercial-document.pdf.js';
-import { MockApprovedPlatformAdapter } from './e-invoicing-platform.adapter.js';
+import { B2BrouterPlatformAdapter, MockApprovedPlatformAdapter } from './e-invoicing-platform.adapter.js';
 import { buildFacturXml, FACTURX_FILENAME, facturXmp, type FacturXInvoice } from './factur-x.js';
 
 // 8 h de pose à 45 € (10 %), 2 receveurs à 120 € remisés 10 % (20 %), 10 m² d'isolant à 30 € (5,5 %), remise globale 5 %.
@@ -191,5 +191,33 @@ describe('MockApprovedPlatformAdapter', () => {
     const receipt = await adapter.submit({ ...submission, buyerSiret: '41234567800021' });
     expect(receipt.status).toBe('ACCEPTED');
     expect(receipt.flowId).toMatch(/^DEMO-[0-9a-f-]{36}$/);
+  });
+});
+
+describe('B2BrouterPlatformAdapter', () => {
+  const adapter = new B2BrouterPlatformAdapter();
+  const submission = { reference: 'FAC-2026-0003', operation: 'B2B' as const, sellerSiret: '94845252500018', buyerSiret: '41234567800021', pdf: Buffer.from('%PDF-') };
+  const reply = (status: number, body: unknown) => vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('importe le PDF Factur-X sur le compte et renvoie l’identifiant B2Brouter comme flux', async () => {
+    vi.stubEnv('B2BROUTER_ACCOUNT_ID', '275268');
+    reply(201, { invoice: { id: 851629, state: 'sending', errors: [] } });
+    await expect(adapter.submit(submission)).resolves.toEqual({ flowId: '851629', status: 'SUBMITTED' });
+    const [url, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api-staging.b2brouter.net/accounts/275268/invoices/import?send_after_import=true');
+    expect(init.body).toBe('data:application/pdf;name=FAC-2026-0003.pdf;base64,JVBERi0=');
+    vi.unstubAllEnvs();
+  });
+
+  it('remonte le motif de refus de la plateforme, et 503 si elle est injoignable', async () => {
+    reply(422, { error: { message: 'Companies X of the invoice do not belong to your companies' } });
+    await expect(adapter.submit(submission)).rejects.toThrow(/refusée par la Plateforme Agréée : Companies X/);
+    // Réponse réelle du bac à sable pour un acheteur absent de l'annuaire : même erreur répétée.
+    const blank = { error: 'Cannot send invoice FAC-2026-0003: Validation échouée: Contact Email can’t be blank' };
+    reply(201, { invoice: { id: 1, state: 'error', errors: [blank, blank] } });
+    await expect(adapter.submit(submission)).rejects.toThrow('Facture refusée par la Plateforme Agréée : Cannot send invoice FAC-2026-0003: Validation échouée: Contact Email can’t be blank');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+    await expect(adapter.submit(submission)).rejects.toThrow(/injoignable/);
   });
 });

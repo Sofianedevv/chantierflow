@@ -1,0 +1,12 @@
+// Les modèles métier seront ajoutés ici. Migrations : `npm run db:migrate -w @chantierflow/api`.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

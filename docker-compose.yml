@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_USER: chantierflow
+      POSTGRES_PASSWORD: chantierflow
+      POSTGRES_DB: chantierflow
+    ports:
+      - '5432:5432'
+    volumes:
+      # Postgres 18+ stores data under /var/lib/postgresql/<major>/docker
+      - pgdata:/var/lib/postgresql
+
+volumes:
+  pgdata:

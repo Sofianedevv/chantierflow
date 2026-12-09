@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Fragment, useState } from "react";
+import { FileDown, HardHat, Plus, Receipt, Share2, Trash2 } from "lucide-react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { canTransitionQuote, computeQuoteTotals, createQuoteSchema, type QuoteItemType } from "@chantierflow/shared";
 import { useApi } from "@/hooks/useApi";
@@ -56,8 +57,8 @@ function liveTotals(f: Form) {
   }
 }
 
-/** `onChange` recharge le devis après enregistrement. */
-export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () => void }) {
+/** `onChange` recharge le devis après enregistrement ; `actions` s'affiche sous le récapitulatif collant. */
+export function QuoteEditor({ quote, onChange, actions }: { quote?: Quote; onChange?: () => void; actions?: ReactNode }) {
   const router = useRouter();
   const { data: clients } = useApi<Client[]>("/clients");
   const [error, setError] = useState<string>();
@@ -83,7 +84,7 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
   });
 
   return (
-    <form onSubmit={save} className="grid gap-6 lg:grid-cols-[1fr_18rem]" noValidate>
+    <form onSubmit={save} className="grid gap-6 lg:grid-cols-[1fr_20rem]" noValidate>
       <fieldset disabled={!editable} className="flex min-w-0 flex-col gap-4">
         <div className="card grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -106,11 +107,11 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
 
         {/* Mobile : chaque ligne devient une fiche empilée (CSS seul, mêmes champs enregistrés). */}
         <div className="card overflow-x-auto p-0">
-          <table className="lines-table w-full min-w-[42rem] text-sm max-sm:block max-sm:min-w-0 [&_.input]:px-2">
+          <table className="lines-table w-full min-w-[44rem] text-sm max-sm:block max-sm:min-w-0 [&_.input]:px-2">
             <thead className="bg-slate-50 text-left whitespace-nowrap text-slate-700 max-sm:hidden">
               <tr>
                 <th className="p-2 font-medium">Désignation</th>
-                <th className="w-32 p-2 font-medium">Type</th>
+                <th className="w-36 p-2 font-medium">Type</th>
                 <th className="w-16 p-2 font-medium">Qté</th>
                 <th className="w-24 p-2 font-medium">PU HT €</th>
                 <th className="w-20 p-2 font-medium">TVA</th>
@@ -144,7 +145,7 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
                   </td>
                   <td className="p-1 max-sm:col-span-2 max-sm:flex max-sm:justify-end">
                     {editable && fields.length > 1 && (
-                      <button type="button" aria-label="Supprimer la ligne" className="btn min-h-11 px-3" onClick={() => remove(i)}>×</button>
+                      <button type="button" aria-label="Supprimer la ligne" className="btn btn-ghost min-h-11 px-3 text-slate-500 hover:text-red-700" onClick={() => remove(i)}><Trash2 className="size-4.5" /></button>
                     )}
                   </td>
                 </tr>
@@ -153,13 +154,13 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
           </table>
         </div>
         {editable && (
-          <button type="button" className="btn self-start" onClick={() => append(emptyLine)}>Ajouter une ligne</button>
+          <button type="button" className="btn self-start" onClick={() => append(emptyLine)}><Plus className="size-4.5" /> Ajouter une ligne</button>
         )}
       </fieldset>
 
-      <aside className="flex flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
+      <aside className="flex flex-col gap-4 lg:sticky lg:top-10 lg:self-start">
         <div className="card flex flex-col gap-4">
-          <h2 className="font-semibold">Récapitulatif</h2>
+          <h2 className="font-bold">Récapitulatif</h2>
           <fieldset disabled={!editable} className="grid grid-cols-2 gap-3">
             <div>
               <label className="label" htmlFor="globalDiscount">Remise %</label>
@@ -171,7 +172,7 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
             </div>
           </fieldset>
           {totals ? (
-            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm text-slate-700 tabular-nums [&_dd]:text-right">
+            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm text-slate-600 tabular-nums [&_dd]:text-right [&_dd]:text-slate-900">
               <dt>Sous-total HT</dt><dd>{eur(totals.subtotalHtCents)}</dd>
               {totals.globalDiscountCents > 0 && (<><dt>Remise</dt><dd>− {eur(totals.globalDiscountCents)}</dd></>)}
               <dt>Total HT</dt><dd>{eur(totals.totalHtCents)}</dd>
@@ -180,8 +181,8 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
               ))}
               <div className="col-span-2 my-1 border-t border-slate-200" />
               <dt className="self-baseline text-base font-semibold text-slate-950">Total TTC</dt>
-              <dd className="self-baseline text-2xl font-semibold text-slate-950">{eur(totals.totalTtcCents)}</dd>
-              <dt>Acompte</dt><dd>{eur(totals.depositCents)}</dd>
+              <dd className="self-baseline text-2xl font-bold tracking-tight text-slate-950">{eur(totals.totalTtcCents)}</dd>
+              <dt>Acompte {values.depositRate || 0} %</dt><dd className="font-semibold">{eur(totals.depositCents)}</dd>
               <dt>Solde</dt><dd>{eur(totals.balanceCents)}</dd>
             </dl>
           ) : (
@@ -194,10 +195,11 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
           )}
         </div>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {actions}
       </aside>
 
       {/* Mobile : total et enregistrement toujours à portée, collés en bas du formulaire. */}
-      <div className="sticky bottom-0 -mx-4 flex items-center gap-4 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:hidden">
+      <div className="sticky bottom-(--dock) -mx-4 flex items-center gap-4 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:hidden">
         <p className="flex-1 text-sm text-slate-700">
           Total TTC <span className="block text-xl font-semibold text-slate-950 tabular-nums">{totals ? eur(totals.totalTtcCents) : "—"}</span>
         </p>
@@ -248,13 +250,22 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
   const shareFirst = !canStart && !canConvert && !invoice;
 
   return (
-    <div className="flex flex-wrap gap-2 *:grow sm:*:grow-0">
-      {canStart && <button type="button" className="btn btn-primary" aria-busy={busy === "start"} disabled={!!busy} onClick={start}>Démarrer le chantier</button>}
-      {canConvert && <button type="button" className="btn btn-primary" aria-busy={busy === "convert"} disabled={!!busy} onClick={convert}>Convertir en facture</button>}
-      <button type="button" className={`btn ${shareFirst ? "btn-primary" : ""}`} aria-busy={busy === "share"} disabled={!!busy} onClick={share}>Partager au client</button>
-      <a className="btn" href={`/api/quotes/${quote.id}/pdf`} download>PDF du devis</a>
-      {invoice && <a className="btn btn-primary order-first" href={`/api/invoices/${invoice.id}/pdf`} download>Facture {invoice.reference} (PDF)</a>}
+    <section aria-label="Actions" className="card flex flex-col gap-2">
+      <h2 className="mb-1 font-bold">Actions</h2>
+      {canStart && <button type="button" className="btn btn-primary" aria-busy={busy === "start"} disabled={!!busy} onClick={start}><HardHat className="size-4.5" /> Démarrer le chantier</button>}
+      <button type="button" className={`btn ${shareFirst ? "btn-primary" : ""}`} aria-busy={busy === "share"} disabled={!!busy} onClick={share}><Share2 className="size-4.5" /> Partager le lien client</button>
+      <a className="btn" href={`/api/quotes/${quote.id}/pdf`} download><FileDown className="size-4.5" /> PDF du devis</a>
+      {invoice ? (
+        <a className="btn btn-primary" href={`/api/invoices/${invoice.id}/pdf`} download><Receipt className="size-4.5" /> Facture {invoice.reference} (PDF)</a>
+      ) : (
+        <>
+          <button type="button" className={`btn ${canConvert ? "btn-primary" : ""}`} aria-busy={busy === "convert"} disabled={!!busy || !canConvert} aria-describedby={canConvert ? undefined : "convert-hint"} onClick={convert}>
+            <Receipt className="size-4.5" /> Convertir en facture
+          </button>
+          {!canConvert && <p id="convert-hint" className="text-xs text-slate-500">Disponible une fois le chantier en cours</p>}
+        </>
+      )}
       {toast}
-    </div>
+    </section>
   );
 }

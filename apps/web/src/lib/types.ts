@@ -16,7 +16,17 @@ export type Quote = {
   depositPaidAt?: string | null;
   items?: QuoteItem[];
 };
-export type Invoice = { id: string; quoteId: string; reference: string };
+export type Invoice = {
+  id: string;
+  quoteId: string;
+  reference: string;
+  status: "UNPAID" | "PAID";
+  totalTtcCents: number;
+  amountDueCents: number;
+  issuedAt: string;
+  dueAt: string | null;
+  quote: { title: string; client: Pick<Client, "id" | "name"> };
+};
 export type Photo = { id: string; type: "BEFORE" | "AFTER"; caption: string | null; takenAt: string; url: string };
 export type Intervention = {
   id: string;

@@ -1,4 +1,5 @@
 "use client";
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 type Toast = { text: string; error?: boolean; sticky?: boolean };
@@ -20,8 +21,8 @@ export function useToast() {
         className={`flex items-start gap-3 rounded-xl p-4 text-sm shadow-lg ring-1 ${toast.error ? "bg-red-50 text-red-900 ring-red-200" : "bg-slate-900 text-white ring-slate-900"}`}
       >
         <p className="flex-1 break-all">{toast.text}</p>
-        <button type="button" aria-label="Fermer" className="-m-2 size-11 shrink-0 rounded-lg text-lg opacity-70 hover:opacity-100" onClick={() => notify(undefined)}>
-          ×
+        <button type="button" aria-label="Fermer" className="-m-2 grid size-11 shrink-0 place-items-center rounded-lg opacity-70 hover:opacity-100" onClick={() => notify(undefined)}>
+          <X className="size-4.5" />
         </button>
       </div>
     </div>

@@ -1,9 +1,11 @@
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Calculator, Camera, CreditCard, FilePen, FileText, HardHat, Lock, Play, Receipt, Send, Signature, Smartphone, Users, Wallet } from "lucide-react";
 import { DemoButton } from "@/components/DemoButton";
 import { HeroPreview } from "@/components/HeroPreview";
 import { Logo } from "@/components/Logo";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { quoteStatusLabels } from "@/lib/labels";
 
 export const metadata: Metadata = {
@@ -26,6 +28,9 @@ const flow = [
   { status: "PAID", icon: Wallet, text: "Solde encaissé, chantier clôturé" },
 ] as const;
 
+// Rang dans le décalage (stagger) des apparitions au scroll, lu par [data-reveal] dans globals.css.
+const stagger = (i: number) => ({ "--i": i }) as CSSProperties;
+
 const stack = ["Next.js 16", "NestJS 12", "Prisma 7", "PostgreSQL", "Stripe", "Zod", "Tailwind CSS 4"];
 
 function Kicker({ icon: Icon, amber = false }: { icon: typeof Lock; amber?: boolean }) {
@@ -39,6 +44,10 @@ function Kicker({ icon: Icon, amber = false }: { icon: typeof Lock; amber?: bool
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
+      <div aria-hidden className="scroll-progress" />
+      <ScrollReveal />
+      {/* Sans JavaScript, rien ne doit rester masqué. */}
+      <noscript><style>{"[data-reveal]{opacity:1!important;translate:none!important}"}</style></noscript>
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-slate-50/75 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5">
           <Link href="/" aria-label="ChantierFlow, accueil"><Logo /></Link>
@@ -49,14 +58,14 @@ export default function Home() {
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <Link href="/login" className="btn btn-ghost hidden sm:inline-flex">Se connecter</Link>
-            <DemoButton>Tester la démo <span className="hidden sm:inline">(1 clic)</span></DemoButton>
+            <DemoButton>Tester la démo<span className="hidden sm:inline">(1&nbsp;clic)</span></DemoButton>
           </div>
         </div>
       </header>
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="mx-auto grid max-w-6xl items-center gap-16 px-5 pt-16 pb-16 sm:pb-36 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
+        <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-16 px-5 pt-16 pb-16 sm:pb-36 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
           <div>
             <span className="badge bg-white text-slate-700 ring-slate-200">
               <HardHat className="size-3.5 text-amber-600" /> Conçu pour plombiers, électriciens &amp; rénovateurs
@@ -67,27 +76,27 @@ export default function Home() {
             <p className="mt-6 max-w-xl text-lg text-slate-600">
               ChantierFlow réunit devis, signature électronique, acompte en ligne, photos de chantier et facturation. Une seule app, du bureau à la camionnette.
             </p>
-            <div id="demo" className="mt-8 flex scroll-mt-24 flex-wrap items-start gap-3 [&_.btn]:whitespace-nowrap">
-              <div className="flex flex-col gap-2">
-                <DemoButton className="btn btn-primary btn-lg">
-                  <Play className="size-5" /> Lancer la Démo Interactive (1 clic)
+            <div id="demo" className="mt-8 flex scroll-mt-24 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:[&_.btn]:whitespace-nowrap">
+              <div className="flex flex-col gap-2 max-sm:[&_.btn]:w-full">
+                <DemoButton className="btn btn-primary btn-lg text-center max-sm:px-4 max-sm:text-base">
+                  <Play className="size-5 shrink-0" /> Lancer la Démo Interactive (1&nbsp;clic)
                 </DemoButton>
               </div>
               <a href="#flux" className="btn btn-lg">Voir comment ça marche <ArrowRight className="size-5" /></a>
             </div>
             <p className="mt-4 text-sm text-slate-500">Compte artisan pré-rempli, aucune inscription.</p>
           </div>
-          <HeroPreview />
+          <div className="parallax"><HeroPreview /></div>
         </section>
 
         {/* Bento */}
         <section id="fonctionnalites" className="scroll-mt-20 border-t border-slate-200 bg-white py-24">
           <div className="mx-auto max-w-6xl px-5">
-            <h2 className="max-w-2xl text-3xl font-extrabold sm:text-4xl">Quatre piliers, zéro paperasse</h2>
-            <p className="mt-3 max-w-2xl text-slate-600">Chaque brique est pensée pour un artisan seul ou une petite équipe, sans formation.</p>
+            <h2 data-reveal className="max-w-2xl text-3xl font-extrabold sm:text-4xl">Quatre piliers, zéro paperasse</h2>
+            <p data-reveal style={stagger(1)} className="mt-3 max-w-2xl text-slate-600">Chaque brique est pensée pour un artisan seul ou une petite équipe, sans formation.</p>
 
             <div className="mt-12 grid gap-4 md:grid-cols-6">
-              <article className="card flex flex-col gap-4 bg-slate-50 p-6 md:col-span-4">
+              <article data-reveal style={stagger(0)} className="card flex flex-col gap-4 bg-slate-50 p-6 md:col-span-4">
                 <Kicker icon={Calculator} />
                 <div>
                   <h3 className="text-xl font-bold">Devis &amp; facturation en 1 clic</h3>
@@ -104,7 +113,7 @@ export default function Home() {
                 <p className="flex items-center gap-2 text-sm font-medium text-slate-700"><FileText className="size-4 text-brand-600" /> PDF généré côté serveur, figé à l&apos;envoi</p>
               </article>
 
-              <article id="portail" className="card flex scroll-mt-24 flex-col gap-4 p-6 md:col-span-2">
+              <article id="portail" data-reveal style={stagger(1)} className="card flex scroll-mt-24 flex-col gap-4 p-6 md:col-span-2">
                 <Kicker icon={Lock} />
                 <div>
                   <h3 className="text-xl font-bold">Portail client sans mot de passe</h3>
@@ -116,7 +125,7 @@ export default function Home() {
                 </div>
               </article>
 
-              <article className="card flex flex-col gap-4 p-6 md:col-span-2">
+              <article data-reveal style={stagger(2)} className="card flex flex-col gap-4 p-6 md:col-span-2">
                 <Kicker icon={Smartphone} amber />
                 <div>
                   <h3 className="text-xl font-bold">Suivi terrain mobile-first</h3>
@@ -128,7 +137,7 @@ export default function Home() {
                 </ul>
               </article>
 
-              <article className="card flex flex-col gap-4 bg-slate-950 p-6 text-slate-300 md:col-span-4">
+              <article data-reveal style={stagger(3)} className="card flex flex-col gap-4 bg-slate-950 p-6 text-slate-300 md:col-span-4">
                 <span className="grid size-10 place-items-center rounded-xl bg-white/10 text-white"><CreditCard className="size-5" /></span>
                 <div>
                   <h3 className="text-xl font-bold text-white">Acompte Stripe instantané</h3>
@@ -146,11 +155,11 @@ export default function Home() {
 
         {/* Flux métier */}
         <section id="flux" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
-          <h2 className="text-3xl font-extrabold sm:text-4xl">Un cycle strict, du brouillon au paiement</h2>
-          <p className="mt-3 max-w-2xl text-slate-600">Chaque devis suit les mêmes étapes, dans le même ordre : impossible de facturer un devis non signé.</p>
+          <h2 data-reveal className="text-3xl font-extrabold sm:text-4xl">Un cycle strict, du brouillon au paiement</h2>
+          <p data-reveal style={stagger(1)} className="mt-3 max-w-2xl text-slate-600">Chaque devis suit les mêmes étapes, dans le même ordre : impossible de facturer un devis non signé.</p>
           <ol className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-6 lg:gap-0">
             {flow.map(({ status, icon: Icon, text }, i) => (
-              <li key={status} className="relative flex gap-4 lg:flex-col lg:pr-4">
+              <li key={status} data-reveal style={stagger(i)} className="relative flex gap-4 lg:flex-col lg:pr-4">
                 {/* Trait de liaison entre les étapes, sur la frise horizontale */}
                 {i < flow.length - 1 && <span aria-hidden className="absolute top-5 left-12 hidden h-px w-[calc(100%-3rem)] bg-slate-300 lg:block" />}
                 <span className={`relative grid size-10 shrink-0 place-items-center rounded-full border ${status === "IN_PROGRESS" ? "border-amber-200 bg-amber-50 text-amber-600" : status === "PAID" ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-brand-600"}`}>

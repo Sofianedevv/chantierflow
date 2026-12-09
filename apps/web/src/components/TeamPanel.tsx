@@ -1,5 +1,6 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { createCollaboratorSchema, type AuthUser, type CreateCollaboratorInput } from "@chantierflow/shared";
@@ -33,10 +34,10 @@ export function TeamPanel() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold sm:text-3xl">Équipe</h1>
-          <p className="mt-1 text-slate-700">Les collaborateurs accèdent à la vue terrain, sans aucun montant</p>
+          <h1 className="text-2xl font-bold sm:text-3xl">Équipe</h1>
+          <p className="mt-1 text-slate-600">Les collaborateurs accèdent à la vue terrain, sans aucun montant</p>
         </div>
-        <button type="button" className="btn btn-primary shrink-0" onClick={() => setOpen(true)}>Inviter</button>
+        <button type="button" className="btn btn-primary shrink-0" onClick={() => setOpen(true)}><UserPlus className="size-4.5" /> Inviter</button>
       </header>
       {!team && <Loading rows={2} />}
       {team && (
@@ -47,7 +48,7 @@ export function TeamPanel() {
                 <span className="block font-medium">{u.name}</span>
                 <span className="block truncate text-sm text-slate-700">{u.email}</span>
               </span>
-              <StatusBadge tone={u.role === "OWNER" ? "indigo" : "slate"}>{u.role === "OWNER" ? "Gérant" : "Collaborateur"}</StatusBadge>
+              <StatusBadge tone={u.role === "OWNER" ? "indigo" : "amber"}>{u.role === "OWNER" ? "Patron" : "Collaborateur"}</StatusBadge>
             </li>
           ))}
         </ul>

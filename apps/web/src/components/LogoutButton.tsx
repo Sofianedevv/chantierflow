@@ -8,7 +8,7 @@ export function LogoutButton({ className = "btn btn-ghost" }: { className?: stri
   return (
     <button type="button" className={className} onClick={() => api("/auth/logout", { method: "POST" }).finally(() => router.push("/"))}>
       <LogOut className="size-5" />
-      Déconnexion
+      <span>Déconnexion</span>
     </button>
   );
 }

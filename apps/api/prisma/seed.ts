@@ -104,6 +104,9 @@ async function main() {
     data: {
       name: 'Durand Plomberie & Rénovation',
       siret: SIRET,
+      phone: '04 72 00 12 34',
+      email: 'contact@durand-plomberie.fr',
+      address: '27 rue Paul Bert, 69003 Lyon',
       users: {
         create: [
           { email: DEMO_EMAIL, name: 'Marc Durand', role: 'OWNER', passwordHash: await hashPassword(PASSWORD) },

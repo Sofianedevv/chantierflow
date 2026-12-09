@@ -1,5 +1,5 @@
 "use client";
-import { Camera, CircleCheck, CreditCard, FileText, Lock, Signature } from "lucide-react";
+import { Camera, CircleCheck, CreditCard, FileDown, FileText, Lock, Mail, MapPin, Phone, Signature, ThumbsDown } from "lucide-react";
 import { use, useState } from "react";
 import { BeforeAfter } from "@/components/PhotoGallery";
 import { ErrorNote, Loading, StatusBadge } from "@/components/States";
@@ -15,7 +15,9 @@ type PortalQuote = Omit<Quote, "client" | "items" | "clientId"> & {
   signedAt: string | null;
   signerName: string | null;
   depositPaidAt: string | null;
-  organization: { name: string };
+  declinedAt: string | null;
+  declineReason: string | null;
+  organization: { name: string; siret: string | null; phone: string | null; email: string | null; address: string | null };
   client: { name: string };
   items: QuoteItem[];
   interventions: { photos: Photo[] }[];
@@ -29,6 +31,8 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
   const [consent, setConsent] = useState(false);
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [declining, setDeclining] = useState(false);
+  const [reason, setReason] = useState("");
 
   const act = (action: () => Promise<void>) => {
     setBusy(true);
@@ -36,6 +40,7 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
     action().catch((e: Error) => setMessage(e.message)).finally(() => setBusy(false));
   };
   const sign = () => act(async () => setData(await api<PortalQuote>(`/portal/${token}/sign`, { json: { signerName, consent } })));
+  const decline = () => act(async () => setData(await api<PortalQuote>(`/portal/${token}/decline`, { json: { reason: reason.trim() || undefined } })));
   const pay = () =>
     act(async () => {
       const { url } = await api<{ url: string }>(`/portal/${token}/checkout-deposit`, { method: "POST" });
@@ -46,6 +51,7 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
   if (!q) return <Loading />;
   const photos = q.interventions.flatMap((i) => i.photos);
   const qty = (i: QuoteItem) => (i.quantityMilli / 1000).toLocaleString("fr-FR");
+  const org = q.organization;
 
   return (
     <div className="flex flex-col gap-6">
@@ -65,7 +71,17 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
             </div>
             <StatusBadge tone={quoteStatusTones[q.status]}>{quoteStatusLabels[q.status]}</StatusBadge>
           </div>
-          <h1 className="text-2xl font-bold sm:text-3xl">{q.title}</h1>
+          {/* Coordonnées de l'émetteur : le client sait qui contacter et avec qui il contracte. */}
+          <address className="grid gap-x-6 gap-y-1.5 text-sm text-slate-700 not-italic sm:grid-cols-2">
+            {org.address && <p className="flex items-start gap-2"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-slate-500" />{org.address}</p>}
+            {org.phone && <a className="flex items-center gap-2 hover:text-slate-950" href={`tel:${org.phone.replace(/\s/g, "")}`}><Phone aria-hidden className="size-4 shrink-0 text-slate-500" />{org.phone}</a>}
+            {org.email && <a className="flex items-center gap-2 break-all hover:text-slate-950" href={`mailto:${org.email}`}><Mail aria-hidden className="size-4 shrink-0 text-slate-500" />{org.email}</a>}
+            {org.siret && <p className="tabular-nums">SIRET {org.siret}</p>}
+          </address>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h1 className="text-2xl font-bold sm:text-3xl">{q.title}</h1>
+            <a className="btn shrink-0" href={`/api/portal/${token}/pdf`} download><FileDown className="size-4.5" /> Télécharger le PDF</a>
+          </div>
           <dl className="grid grid-cols-2 gap-4 rounded-lg bg-slate-50 p-4 text-sm">
             <div><dt className="text-slate-500">Client</dt><dd className="font-semibold text-slate-950">{q.client.name}</dd></div>
             <div><dt className="text-slate-500">Valable jusqu&apos;au</dt><dd className="font-semibold text-slate-950 tabular-nums">{date(q.validUntil)}</dd></div>
@@ -132,9 +148,29 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
           </div>
           <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-4 text-sm text-slate-700 has-checked:border-brand-600 has-checked:bg-brand-50">
             <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-brand-600" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span><strong className="font-semibold text-slate-900">2. J&apos;accepte ce devis</strong> et le signe électroniquement. Ma signature est horodatée et a la même valeur qu&apos;une signature manuscrite.</span>
+            <span><strong className="font-semibold text-slate-900">2. Bon pour accord</strong> — J&apos;accepte le présent devis et ses conditions. La validation vaut consentement électronique, horodaté avec enregistrement de mon adresse IP.</span>
           </label>
           <button className="btn btn-primary btn-lg" aria-busy={busy} disabled={busy || !signerName.trim() || !consent} onClick={sign}><Signature className="size-5" /> Signer le devis</button>
+          <div className="border-t border-slate-100 pt-4">
+            {declining ? (
+              <div className="flex flex-col gap-3">
+                <label className="label" htmlFor="declineReason">Motif du refus (facultatif)</label>
+                <textarea id="declineReason" className="input min-h-24" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+                <div className="flex flex-wrap gap-2">
+                  <button className="btn border-red-200 text-red-700 hover:bg-red-50" aria-busy={busy} disabled={busy} onClick={decline}><ThumbsDown className="size-4.5" /> Confirmer le refus</button>
+                  <button className="btn btn-ghost" disabled={busy} onClick={() => setDeclining(false)}>Annuler</button>
+                </div>
+              </div>
+            ) : (
+              <button className="btn btn-ghost text-slate-600" onClick={() => setDeclining(true)}><ThumbsDown className="size-4.5" /> Refuser le devis</button>
+            )}
+          </div>
+        </section>
+      ) : q.status === "DECLINED" ? (
+        <section role="status" className="card border-red-200 bg-red-50 text-sm text-red-900">
+          <p className="font-semibold">Vous avez refusé ce devis{q.declinedAt && <> le {date(q.declinedAt)}</>}.</p>
+          {q.declineReason && <p className="mt-1">Motif : « {q.declineReason} »</p>}
+          <p className="mt-1">{org.name} en a été informé.</p>
         </section>
       ) : (
         q.signedAt && (

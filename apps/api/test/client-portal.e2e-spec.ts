@@ -117,6 +117,24 @@ describe('Portail client, signature et acompte Stripe (e2e)', () => {
     await server().post(`/portal/${token}/sign`).send({ signerName: 'Autre', consent: true }).expect(409);
   });
 
+  it('refus client : motif enregistré, devis DECLINED, plus signable', async () => {
+    const { quoteId, token } = await sharedQuote('decline');
+    const res = await server().post(`/portal/${token}/decline`).send({ reason: ' Trop cher ' }).expect(200);
+    expect(res.body).toMatchObject({ status: 'DECLINED', declineReason: 'Trop cher' });
+    const quote = await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } });
+    expect(quote.declinedAt).toBeInstanceOf(Date);
+    await server().post(`/portal/${token}/decline`).send({}).expect(409);
+    await server().post(`/portal/${token}/sign`).send({ signerName: 'Mme Martin', consent: true }).expect(409);
+  });
+
+  it('PDF du devis via le lien, 404 sur un lien révoqué', async () => {
+    const { agent, quoteId, token } = await sharedQuote('pdf');
+    const res = await server().get(`/portal/${token}/pdf`).expect(200);
+    expect(res.headers['content-type']).toBe('application/pdf');
+    await agent.post(`/quotes/${quoteId}/share`).expect(201);
+    await server().get(`/portal/${token}/pdf`).expect(404);
+  });
+
   it("crée une session Checkout du montant exact de l'acompte", async () => {
     const { quoteId, token } = await sharedQuote('checkout');
     await server().post(`/portal/${token}/sign`).send({ signerName: 'Mme Martin', consent: true }).expect(200);

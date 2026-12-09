@@ -16,6 +16,8 @@ export type Quote = {
   depositPaidAt?: string | null;
   depositMethod?: DepositMethod | null;
   depositReference?: string | null;
+  declinedAt?: string | null;
+  declineReason?: string | null;
   items?: QuoteItem[];
 };
 export type Invoice = {

@@ -123,7 +123,7 @@ export function QuoteEditor({ quote, onChange, actions }: { quote?: Quote; onCha
 
   return (
     <>
-    <form onSubmit={save} className="grid gap-6 lg:grid-cols-[1fr_20rem]" noValidate>
+    <form onSubmit={save} className="grid gap-6 xl:grid-cols-[1fr_20rem]" noValidate>
       <fieldset disabled={!editable} className="flex min-w-0 flex-col gap-4">
         <div className="card grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -149,44 +149,44 @@ export function QuoteEditor({ quote, onChange, actions }: { quote?: Quote; onCha
           </div>
         </div>
 
-        {/* Mobile : chaque ligne devient une fiche empilée (CSS seul, mêmes champs enregistrés). */}
-        <div className="card overflow-x-auto p-0">
-          <table className="lines-table w-full min-w-[44rem] text-sm max-sm:block max-sm:min-w-0 [&_.input]:px-2">
-            <thead className="bg-slate-50 text-left whitespace-nowrap text-slate-700 max-sm:hidden">
+        {/* Conteneur étroit (< 52rem : mobile, 1024–1440 px avec les barres latérales) : chaque ligne devient une fiche empilée, sans défilement horizontal. */}
+        <div className="card @container p-0">
+          <table className="lines-table w-full text-sm @max-[52rem]:block [&_.input]:px-2">
+            <thead className="bg-slate-50 text-left whitespace-nowrap text-slate-700 @max-[52rem]:hidden">
               <tr>
                 <th className="p-2 font-medium">Désignation</th>
-                <th className="w-36 p-2 font-medium">Type</th>
+                <th className="w-32 p-2 font-medium">Type</th>
                 <th className="w-16 p-2 font-medium">Qté</th>
                 <th className="w-24 p-2 font-medium">PU HT €</th>
                 <th className="w-20 p-2 font-medium">TVA</th>
-                <th className="w-20 p-2 font-medium">Remise %</th>
+                <th className="w-16 p-2 font-medium">Remise %</th>
                 <th className="w-24 p-2 text-right font-medium">Total HT</th>
                 <th className="w-22" />
               </tr>
             </thead>
-            <tbody className="max-sm:block">
+            <tbody className="@max-[52rem]:block">
               {fields.map((field, i) => (
-                <tr key={field.id} className="border-t border-slate-100 max-sm:grid max-sm:grid-cols-6 max-sm:gap-x-2 max-sm:gap-y-3 max-sm:p-4 max-sm:first:border-t-0 [&>td]:max-sm:p-0">
-                  <td className="p-1 max-sm:col-span-6" data-label={`Ligne ${i + 1}`}><input aria-label="Désignation" className="input" {...register(`items.${i}.label`)} /></td>
-                  <td className="p-1 max-sm:col-span-4" data-label="Type">
+                <tr key={field.id} className="border-t border-slate-100 @max-[52rem]:grid @max-xl:grid-cols-6 @xl:grid-cols-12 @max-[52rem]:gap-x-2 @max-[52rem]:gap-y-3 @max-[52rem]:p-4 @max-[52rem]:first:border-t-0 [&>td]:@max-[52rem]:p-0">
+                  <td className="p-1 @max-xl:col-span-6 @xl:col-span-12" data-label={`Ligne ${i + 1}`}><input aria-label="Désignation" className="input" {...register(`items.${i}.label`)} /></td>
+                  <td className="p-1 @max-xl:col-span-4 @xl:col-span-3" data-label="Type">
                     <select aria-label="Type" className="input" {...register(`items.${i}.type`)}>
                       <option value="LABOR">Main-d&apos;œuvre</option>
                       <option value="MATERIAL">Matériel</option>
                     </select>
                   </td>
-                  <td className="p-1 max-sm:col-span-2" data-label="Qté"><input aria-label="Quantité" inputMode="decimal" className="input" {...register(`items.${i}.quantity`)} /></td>
-                  <td className="p-1 max-sm:col-span-2" data-label="PU HT €"><input aria-label="Prix unitaire HT" inputMode="decimal" className="input" {...register(`items.${i}.unitPrice`)} /></td>
-                  <td className="p-1 max-sm:col-span-2" data-label="TVA">
+                  <td className="p-1 @max-xl:col-span-2 @xl:col-span-2" data-label="Qté"><input aria-label="Quantité" inputMode="decimal" className="input" {...register(`items.${i}.quantity`)} /></td>
+                  <td className="p-1 @max-xl:col-span-2 @xl:col-span-3" data-label="PU HT €"><input aria-label="Prix unitaire HT" inputMode="decimal" className="input" {...register(`items.${i}.unitPrice`)} /></td>
+                  <td className="p-1 @max-xl:col-span-2 @xl:col-span-2" data-label="TVA">
                     <select aria-label="TVA" className="input" {...register(`items.${i}.vatRate`)}>
                       {VAT_RATES_BP.map((bp) => <option key={bp} value={fromInt(bp, 100)}>{vatLabels[bp]}</option>)}
                     </select>
                   </td>
-                  <td className="p-1 max-sm:col-span-2" data-label="Remise %"><input aria-label="Remise ligne" inputMode="decimal" className="input" {...register(`items.${i}.discount`)} /></td>
-                  <td className="p-2 text-right tabular-nums max-sm:col-span-4 max-sm:self-center max-sm:text-left max-sm:text-base max-sm:font-semibold">
-                    <span className="text-sm font-normal text-slate-700 sm:hidden">Total HT </span>
+                  <td className="p-1 @max-xl:col-span-2 @xl:col-span-2" data-label="Remise %"><input aria-label="Remise ligne" inputMode="decimal" className="input" {...register(`items.${i}.discount`)} /></td>
+                  <td className="p-2 text-right tabular-nums @max-xl:col-span-4 @xl:col-span-8 @max-[52rem]:self-center @max-[52rem]:text-left @max-[52rem]:text-base @max-[52rem]:font-semibold">
+                    <span className="text-sm font-normal text-slate-700 @min-[52rem]:hidden">Total HT </span>
                     {totals ? eur(totals.lineTotalsHtCents[i] ?? 0) : "—"}
                   </td>
-                  <td className="p-1 max-sm:col-span-2 max-sm:flex max-sm:justify-end">
+                  <td className="p-1 @max-xl:col-span-2 @xl:col-span-4 @max-[52rem]:flex @max-[52rem]:justify-end">
                     {editable && (
                       <span className="flex justify-end">
                         <button type="button" aria-label="Enregistrer la ligne dans le catalogue" title="Enregistrer comme modèle" className="btn btn-ghost min-h-11 px-2.5 text-slate-500 hover:text-brand-700" disabled={!values.items?.[i]?.label?.trim()} onClick={() => void saveAsTemplate(values.items[i]!)}><BookmarkPlus className="size-4.5" /></button>
@@ -209,7 +209,7 @@ export function QuoteEditor({ quote, onChange, actions }: { quote?: Quote; onCha
         )}
       </fieldset>
 
-      <aside className="flex flex-col gap-4 lg:sticky lg:top-10 lg:self-start">
+      <aside className="flex flex-col gap-4 xl:sticky xl:top-10 xl:self-start">
         <div className="card flex flex-col gap-4">
           <h2 className="font-bold">Récapitulatif</h2>
           <fieldset disabled={!editable} className="grid grid-cols-2 gap-3">
@@ -240,7 +240,7 @@ export function QuoteEditor({ quote, onChange, actions }: { quote?: Quote; onCha
             <p className="text-sm text-slate-600">Complétez les lignes pour voir les totaux</p>
           )}
           {editable && (
-            <button className="btn btn-primary hidden lg:flex" aria-busy={formState.isSubmitting} disabled={formState.isSubmitting}>
+            <button className="btn btn-primary hidden xl:flex" aria-busy={formState.isSubmitting} disabled={formState.isSubmitting}>
               {quote ? "Enregistrer" : "Créer le devis"}
             </button>
           )}
@@ -249,8 +249,8 @@ export function QuoteEditor({ quote, onChange, actions }: { quote?: Quote; onCha
         {actions}
       </aside>
 
-      {/* Mobile : total et enregistrement toujours à portée, collés en bas du formulaire. */}
-      <div className="sticky bottom-(--dock) -mx-4 flex items-center gap-4 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:hidden">
+      {/* Sous xl : total et enregistrement toujours à portée, collés en bas du formulaire. */}
+      <div className="sticky bottom-(--dock) -mx-4 flex items-center gap-4 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 xl:hidden">
         <p className="flex-1 text-sm text-slate-700">
           Total TTC <span className="block text-xl font-semibold text-slate-950 tabular-nums">{totals ? eur(totals.totalTtcCents) : "—"}</span>
         </p>
@@ -352,7 +352,8 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
     const copied = await navigator.clipboard.writeText(url).then(() => true, () => false);
     const sent = emailSent ? " et envoyé au client" : "";
     // Sans presse-papiers, le lien reste affiché jusqu'à ce que l'artisan le copie.
-    return copied ? { text: `Lien copié${sent}` } : { text: `Lien de partage${sent} : ${url}`, sticky: true };
+    // Le serveur révoque les liens précédents à chaque partage : seul le dernier ouvre le portail.
+    return copied ? { text: `Lien copié${sent}, les anciens liens sont révoqués` } : { text: `Lien de partage${sent} (anciens liens révoqués) : ${url}`, sticky: true };
   });
   const start = run("start", setStatus("IN_PROGRESS", "Chantier démarré"));
   const decline = run("decline", setStatus("DECLINED", "Devis marqué refusé"), "Marquer ce devis comme refusé par le client ?");

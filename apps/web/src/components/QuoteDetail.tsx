@@ -5,6 +5,7 @@ import { use } from "react";
 import { QuoteActions, QuoteEditor } from "@/components/QuoteEditor";
 import { ErrorNote, Loading, StatusBadge } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
+import { date } from "@/lib/api";
 import { quoteStatusLabels, quoteStatusTones } from "@/lib/labels";
 import type { Quote } from "@/lib/types";
 
@@ -22,6 +23,11 @@ export function QuoteDetail({ params }: { params: Promise<{ id: string }> }) {
           <StatusBadge tone={quoteStatusTones[quote.status]}>{quoteStatusLabels[quote.status]}</StatusBadge>
           {quote.client.name}
         </p>
+        {quote.status === "DECLINED" && quote.declinedAt && (
+          <p role="status" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+            Refusé le {date(quote.declinedAt)}{quote.declineReason ? <> · Motif du client : « {quote.declineReason} »</> : null}
+          </p>
+        )}
       </header>
       {/* key : le formulaire repart des valeurs enregistrées après chaque rechargement */}
       <QuoteEditor key={JSON.stringify(quote)} quote={quote} onChange={reload} actions={<QuoteActions quote={quote} onChange={reload} />} />

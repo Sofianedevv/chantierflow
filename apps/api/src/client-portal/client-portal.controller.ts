@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Headers, HttpCode, Ip, Param, Post, Req, type RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
-import { signQuoteSchema, type AuthUser, type SignQuoteInput } from '@chantierflow/shared';
+import { declineQuoteSchema, signQuoteSchema, type AuthUser, type DeclineQuoteInput, type SignQuoteInput } from '@chantierflow/shared';
 import { CurrentUser, Public, Roles } from '../auth/auth.decorators.js';
+import { pdfFile } from '../common/pdf/commercial-document.pdf.js';
 import { Role } from '../generated/prisma/enums.js';
 import { ClientPortalService } from './client-portal.service.js';
 
@@ -27,6 +28,19 @@ export class ClientPortalController {
   // shortcut: req.ip est l'IP du pair TCP ; derrière un reverse proxy, régler `trust proxy` d'Express pour garder l'IP du client.
   sign(@Param('token') token: string, @Body({ schema: signQuoteSchema }) body: SignQuoteInput, @Ip() ip: string) {
     return this.portal.sign(token, body, ip);
+  }
+
+  @Get('portal/:token/pdf')
+  @Public()
+  async pdf(@Param('token') token: string) {
+    return pdfFile(await this.portal.pdf(token));
+  }
+
+  @Post('portal/:token/decline')
+  @Public()
+  @HttpCode(200)
+  decline(@Param('token') token: string, @Body({ schema: declineQuoteSchema }) body: DeclineQuoteInput) {
+    return this.portal.decline(token, body);
   }
 
   @Post('portal/:token/checkout-deposit')

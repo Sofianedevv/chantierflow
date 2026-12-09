@@ -77,8 +77,8 @@
   }
 }
 
-/* Lignes de devis empilées sur mobile : l'en-tête de colonne devient l'étiquette du champ. */
-@media (width < 40rem) {
+/* Lignes de devis empilées en conteneur étroit (@max-[52rem]) : l'en-tête de colonne devient l'étiquette du champ. */
+@container (width < 52rem) {
   .lines-table td[data-label]::before {
     content: attr(data-label);
     @apply mb-1 block text-xs font-medium text-slate-700;

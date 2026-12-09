@@ -1,7 +1,9 @@
 "use client";
+import Link from "next/link";
 import { use, useState } from "react";
 import { interventionStatusOf, interventionStatusSchema, MAX_PHOTO_BYTES, type InterventionStatus } from "@chantierflow/shared";
 import { PhotoGallery } from "@/components/PhotoGallery";
+import { ErrorNote, Loading } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
 import { api, eur } from "@/lib/api";
 import { compressImage } from "@/lib/compressImage";
@@ -42,19 +44,25 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
       return api<Intervention>(`/interventions/${id}/photos`, { json: { key: upload.key, type } });
     });
 
-  if (error) return <p role="alert" className="text-red-700">{error}</p>;
-  if (!it) return <p className="text-stone-500">Chargement…</p>;
+  if (error) return <ErrorNote>{error}</ErrorNote>;
+  if (!it) return <Loading />;
   const current = interventionStatusOf(it);
 
   return (
     <div className="flex flex-col gap-6">
-      <section>
-        <h1 className="text-xl font-semibold leading-snug">{it.quote?.title ?? "Intervention"}</h1>
+      <section className="flex flex-col gap-1">
+        <Link href="/terrain" className="-ml-2 inline-flex min-h-11 items-center self-start px-2 text-sm text-stone-500">← Mes chantiers</Link>
+        <h1 className="text-2xl font-semibold leading-tight">{it.quote?.title ?? "Intervention"}</h1>
         <p className="text-stone-600">{it.client.name}</p>
-        {it.client.address && (
-          <a className="text-amber-800 underline" href={`https://maps.google.com/?q=${encodeURIComponent(it.client.address)}`}>{it.client.address}</a>
+        {it.client.address && <p className="text-stone-600">{it.client.address}</p>}
+        {(it.client.address || it.client.phone) && (
+          <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
+            {it.client.address && (
+              <a className="btn" href={`https://maps.google.com/?q=${encodeURIComponent(it.client.address)}`} target="_blank" rel="noreferrer">Itinéraire</a>
+            )}
+            {it.client.phone && <a className="btn" href={`tel:${it.client.phone.replace(/\s/g, "")}`}>Appeler</a>}
+          </div>
         )}
-        {it.client.phone && <a className="btn mt-3 w-full" href={`tel:${it.client.phone.replace(/\s/g, "")}`}>Appeler {it.client.phone}</a>}
         {/* Présent uniquement pour un OWNER : l'API ne renvoie aucun montant à un COLLABORATOR. */}
         {it.quote?.totalTtcCents !== undefined && (
           <p className="mt-3 text-sm text-stone-600">
@@ -77,11 +85,13 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
         ))}
       </section>
 
-      {message && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{message}</p>}
 
       {(["BEFORE", "AFTER"] as const).map((type) => (
         <section key={type} className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Photos {type === "BEFORE" ? "avant" : "après"}</h2>
+          <h2 className="flex items-baseline justify-between text-lg font-semibold">
+            Photos {type === "BEFORE" ? "avant" : "après"}
+            <span className="text-sm font-normal text-stone-500 tabular-nums">{it.photos?.filter((p) => p.type === type).length ?? 0}</span>
+          </h2>
           <PhotoGallery photos={it.photos?.filter((p) => p.type === type) ?? []} />
           <label className={`btn btn-accent min-h-14 text-base ${busy ? "pointer-events-none opacity-50" : ""}`}>
             {busy === type + "-photo" ? "Envoi…" : `Prendre une photo ${type === "BEFORE" ? "avant" : "après"}`}
@@ -109,6 +119,13 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
           Ajouter la note
         </button>
       </section>
+
+      {/* En bas d'écran : visible quel que soit le bouton touché, même loin en haut de page. */}
+      {message && (
+        <div className="fixed inset-x-4 bottom-4 z-10 mx-auto max-w-xl shadow-sm">
+          <ErrorNote>{message}</ErrorNote>
+        </div>
+      )}
     </div>
   );
 }

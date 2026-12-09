@@ -5,7 +5,6 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { canTransitionQuote, computeQuoteTotals, createQuoteSchema, type QuoteItemType } from "@chantierflow/shared";
 import { useApi } from "@/hooks/useApi";
 import { api, eur, pct } from "@/lib/api";
-import { quoteStatusLabels } from "@/lib/labels";
 import type { Client, Invoice, Quote } from "@/lib/types";
 
 // Saisie en unités humaines (€, %, quantités décimales) ; l'API reçoit centimes, points de base et millièmes.
@@ -13,7 +12,7 @@ type Line = { type: QuoteItemType; label: string; quantity: string; unitPrice: s
 type Form = { clientId: string; title: string; validUntil: string; globalDiscount: string; depositRate: string; items: Line[] };
 
 const num = (v: string, factor: number) => Math.round(Number(v.replace(",", ".")) * factor);
-const fromInt = (v: number, factor: number) => String(v / factor);
+const fromInt = (v: number, factor: number) => String(v / factor).replace(".", ",");
 const emptyLine: Line = { type: "LABOR", label: "", quantity: "1", unitPrice: "", vatRate: "10", discount: "0" };
 
 const toPayload = (f: Form) => ({
@@ -42,7 +41,7 @@ const toForm = (q: Quote): Form => ({
     type: i.type,
     label: i.label,
     quantity: fromInt(i.quantityMilli, 1000),
-    unitPrice: fromInt(i.unitPriceCents, 100),
+    unitPrice: (i.unitPriceCents / 100).toFixed(2).replace(".", ","),
     vatRate: fromInt(i.vatRateBp, 100),
     discount: fromInt(i.discountBp, 100),
   })),
@@ -83,7 +82,7 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
   });
 
   return (
-    <form onSubmit={save} className="grid gap-6 lg:grid-cols-[1fr_20rem]" noValidate>
+    <form onSubmit={save} className="grid gap-6 lg:grid-cols-[1fr_18rem]" noValidate>
       <fieldset disabled={!editable} className="flex min-w-0 flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -105,22 +104,22 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
         </div>
 
         <div className="card overflow-x-auto p-0">
-          <table className="w-full min-w-[52rem] text-sm">
-            <thead className="bg-stone-50 text-left text-stone-600">
+          <table className="w-full min-w-[48rem] text-sm [&_.input]:px-2">
+            <thead className="bg-stone-50 text-left whitespace-nowrap text-stone-600">
               <tr>
-                <th className="min-w-56 p-2 font-medium">Désignation</th>
-                <th className="w-28 p-2 font-medium">Type</th>
-                <th className="w-20 p-2 font-medium">Qté</th>
+                <th className="min-w-40 p-2 font-medium">Désignation</th>
+                <th className="w-36 p-2 font-medium">Type</th>
+                <th className="w-18 p-2 font-medium">Qté</th>
                 <th className="w-24 p-2 font-medium">PU HT €</th>
                 <th className="w-20 p-2 font-medium">TVA</th>
-                <th className="w-20 p-2 font-medium">Remise %</th>
+                <th className="w-18 p-2 font-medium">Remise %</th>
                 <th className="w-24 p-2 text-right font-medium">Total HT</th>
-                <th className="w-10" />
+                <th className="w-12" />
               </tr>
             </thead>
             <tbody>
               {fields.map((field, i) => (
-                <tr key={field.id} className="border-t border-stone-100 align-top">
+                <tr key={field.id} className="border-t border-stone-100">
                   <td className="p-1"><input aria-label="Désignation" className="input" {...register(`items.${i}.label`)} /></td>
                   <td className="p-1">
                     <select aria-label="Type" className="input" {...register(`items.${i}.type`)}>
@@ -153,7 +152,7 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
         )}
       </fieldset>
 
-      <aside className="flex flex-col gap-4">
+      <aside className="flex flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
         <div className="card flex flex-col gap-3">
           <fieldset disabled={!editable} className="grid grid-cols-2 gap-3">
             <div>
@@ -173,13 +172,14 @@ export function QuoteEditor({ quote, onChange }: { quote?: Quote; onChange?: () 
               {totals.vatBreakdown.map((v) => (
                 <Fragment key={v.vatRateBp}><dt>TVA {pct(v.vatRateBp)}</dt><dd className="text-right">{eur(v.vatCents)}</dd></Fragment>
               ))}
-              <dt className="border-t border-stone-200 pt-2 text-base font-semibold">Total TTC</dt>
-              <dd className="border-t border-stone-200 pt-2 text-right text-base font-semibold">{eur(totals.totalTtcCents)}</dd>
+              <div className="col-span-2 my-1 border-t border-stone-200" />
+              <dt className="text-base font-semibold">Total TTC</dt>
+              <dd className="text-right text-base font-semibold">{eur(totals.totalTtcCents)}</dd>
               <dt>Acompte</dt><dd className="text-right">{eur(totals.depositCents)}</dd>
               <dt>Solde</dt><dd className="text-right">{eur(totals.balanceCents)}</dd>
             </dl>
           ) : (
-            <p className="text-sm text-stone-500">Complétez les lignes pour voir les totaux.</p>
+            <p className="text-sm text-stone-500">Complétez les lignes pour voir les totaux</p>
           )}
         </div>
         {editable && <button className="btn btn-primary" disabled={formState.isSubmitting}>{quote ? "Enregistrer" : "Créer le devis"}</button>}
@@ -208,22 +208,24 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
   const convert = run(async () => {
     const created = await api<Invoice>(`/quotes/${quote.id}/convert-to-invoice`, { method: "POST" });
     setInvoices([...(invoices ?? []), created]);
-    return `Facture ${created.reference} émise.`;
+    return `Facture ${created.reference} émise`;
   });
 
+  // Une seule action principale : l'étape suivante du devis.
+  const canStart = canTransitionQuote(quote.status, "IN_PROGRESS", quote);
+  const canConvert = quote.status === "IN_PROGRESS" && !invoice;
+  const shareFirst = !canStart && !canConvert && !invoice;
+
   return (
-    <div className="card mb-6 flex flex-wrap items-center gap-2">
-      <p className="mr-auto text-sm text-stone-600">Statut : <strong>{quoteStatusLabels[quote.status]}</strong></p>
-      <button type="button" className="btn btn-accent" onClick={share}>Partager au client</button>
-      <a className="btn" href={`/api/quotes/${quote.id}/pdf`} download>Télécharger le PDF</a>
-      {canTransitionQuote(quote.status, "IN_PROGRESS", quote) && (
-        <button type="button" className="btn" onClick={start}>Démarrer le chantier</button>
-      )}
-      {quote.status === "IN_PROGRESS" && !invoice && (
-        <button type="button" className="btn btn-primary" onClick={convert}>Convertir en facture en 1 clic</button>
-      )}
-      {invoice && <a className="btn" href={`/api/invoices/${invoice.id}/pdf`} download>Facture {invoice.reference} (PDF)</a>}
-      {message && <p role="status" className="w-full break-all text-sm text-stone-700">{message}</p>}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2 *:grow sm:*:grow-0">
+        {canStart && <button type="button" className="btn btn-primary" onClick={start}>Démarrer le chantier</button>}
+        {canConvert && <button type="button" className="btn btn-primary" onClick={convert}>Convertir en facture</button>}
+        <button type="button" className={`btn ${shareFirst ? "btn-primary" : ""}`} onClick={share}>Partager au client</button>
+        <a className="btn" href={`/api/quotes/${quote.id}/pdf`} download>Télécharger le PDF</a>
+        {invoice && <a className="btn btn-primary order-first" href={`/api/invoices/${invoice.id}/pdf`} download>Facture {invoice.reference} (PDF)</a>}
+      </div>
+      {message && <p role="status" className="break-all rounded-lg bg-stone-100 p-3 text-sm text-stone-700">{message}</p>}
     </div>
   );
 }

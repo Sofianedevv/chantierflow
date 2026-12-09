@@ -238,6 +238,7 @@ export class InvoicesService {
       : {
           kind: 'Facture' as const,
           status: pdfStatus[invoice.status],
+          dueDate: invoice.dueAt,
           paymentLines: [
             ...(invoice.depositPaidCents ? [`Acompte déjà versé : ${eur(invoice.depositPaidCents)}.`] : []),
             `Net à payer : ${eur(invoice.amountDueCents)}${invoice.dueAt ? ` avant le ${day(invoice.dueAt)}` : ''}.`,

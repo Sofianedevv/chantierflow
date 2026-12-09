@@ -78,6 +78,14 @@ model Organization {
   phone              String?
   email              String?
   address            String?
+  // Mentions légales des devis et factures (copiées dans le snapshot à l'émission).
+  legalForm             String?  @map("legal_form")
+  vatNumber             String?  @map("vat_number")
+  // Franchise en base de TVA : « TVA non applicable, art. 293 B du CGI » sur les documents sans TVA.
+  vatExempt             Boolean  @default(false) @map("vat_exempt")
+  decennialInsurer      String?  @map("decennial_insurer")
+  decennialPolicyNumber String?  @map("decennial_policy_number")
+  decennialCoverageZone String?  @map("decennial_coverage_zone")
   // Dernier numéro de facture attribué ; incrémenté dans la transaction qui crée la facture (pas de trou).
   invoiceSequence    Int      @default(0) @map("invoice_sequence")
   // Série distincte pour les avoirs (AV-…), même principe.

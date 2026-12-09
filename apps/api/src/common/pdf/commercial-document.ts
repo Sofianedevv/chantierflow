@@ -1,12 +1,22 @@
-import { computeQuoteTotals, type QuoteTotals } from '@chantierflow/shared';
+import { computeQuoteTotals, type ClientType, type QuoteTotals } from '@chantierflow/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 
 /** Tout ce qu'un devis ou une facture affiche ; figé tel quel dans Invoice.snapshot à l'émission. */
 // `type` et non `interface` : assignable tel quel au champ Json de Prisma (signature d'index implicite).
 export type CommercialDocumentSnapshot = {
-  organization: { name: string; siret: string | null };
-  // siret absent des snapshots émis avant son ajout.
-  client: { name: string; email: string | null; phone: string | null; address: string | null; siret?: string | null };
+  // Champs optionnels : absents des snapshots émis avant leur ajout.
+  organization: {
+    name: string;
+    siret: string | null;
+    address?: string | null;
+    legalForm?: string | null;
+    vatNumber?: string | null;
+    vatExempt?: boolean;
+    decennialInsurer?: string | null;
+    decennialPolicyNumber?: string | null;
+    decennialCoverageZone?: string | null;
+  };
+  client: { name: string; email: string | null; phone: string | null; address: string | null; siret?: string | null; type?: ClientType };
   title: string;
   items: { type: string; label: string; quantityMilli: number; unitPriceCents: number; vatRateBp: number; discountBp: number; totalHtCents: number }[];
   depositRateBp: number;
@@ -17,8 +27,13 @@ export type CommercialDocumentSnapshot = {
 };
 
 export const snapshotQuoteInclude = {
-  organization: { select: { name: true, siret: true } },
-  client: { select: { name: true, email: true, phone: true, address: true, siret: true } },
+  organization: {
+    select: {
+      name: true, siret: true, address: true, legalForm: true, vatNumber: true, vatExempt: true,
+      decennialInsurer: true, decennialPolicyNumber: true, decennialCoverageZone: true,
+    },
+  },
+  client: { select: { name: true, email: true, phone: true, address: true, siret: true, type: true } },
   items: { orderBy: { position: 'asc' } },
 } satisfies Prisma.QuoteInclude;
 

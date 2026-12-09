@@ -7,11 +7,12 @@ import { ErrorNote, Loading, StatusBadge } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
 import { date } from "@/lib/api";
 import { quoteStatusLabels, quoteStatusTones } from "@/lib/labels";
-import type { Quote } from "@/lib/types";
+import type { Organization, Quote } from "@/lib/types";
 
 export function QuoteDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data: quote, error, reload } = useApi<Quote>(`/quotes/${id}`);
+  const { data: org } = useApi<Organization>("/organization");
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!quote) return <Loading />;
   return (
@@ -28,6 +29,12 @@ export function QuoteDetail({ params }: { params: Promise<{ id: string }> }) {
         {quote.status === "DECLINED" && quote.declinedAt && (
           <p role="status" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
             Refusé le {date(quote.declinedAt)}{quote.declineReason ? <> · Motif du client : « {quote.declineReason} »</> : null}
+          </p>
+        )}
+        {org && !(org.decennialInsurer && org.decennialPolicyNumber) && (
+          <p className="mt-4 text-sm text-amber-800">
+            Assurance décennale non renseignée : elle doit figurer sur vos devis et factures.{" "}
+            <Link href="/dashboard/settings" className="font-medium underline underline-offset-2">Compléter</Link>
           </p>
         )}
       </header>

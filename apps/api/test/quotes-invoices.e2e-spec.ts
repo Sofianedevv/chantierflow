@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import PDFDocument from 'pdfkit';
 import request, { type Response } from 'supertest';
 import { App } from 'supertest/types.js';
 import type { AuthUser } from '@chantierflow/shared';
@@ -415,5 +416,44 @@ describe('Devis, conversion en facture et PDF (e2e)', () => {
     await intruder.agent.get(`/quotes/${quote.id}/pdf`).expect(404);
     await intruder.agent.get(`/invoices/${id}/pdf`).expect(404);
     await intruder.agent.post(`/quotes/${quote.id}/convert-to-invoice`).expect(404);
+  });
+
+  it('imprime les mentions légales : décennale sur devis et facture, pénalités et 40 € sur la facture, figées à l’émission', async () => {
+    const { agent, organizationId } = await setupOrg('mentions');
+    const settings = {
+      name: 'Plomberie mentions', legalForm: 'SARL', siret: '', vatNumber: 'fr 94 845123456', vatExempt: false, phone: '', email: '', address: '27 rue Paul Bert, 69003 Lyon',
+      decennialInsurer: 'Mutuelle Bâtiment Assurances', decennialPolicyNumber: 'DEC-2026-458712', decennialCoverageZone: 'France métropolitaine',
+    };
+    await agent.put('/organization').send({ ...settings, vatNumber: '' }).expect(400);
+    const saved = (await agent.put('/organization').send(settings).expect(200)).body as Body;
+    expect(saved).toMatchObject({ vatNumber: 'FR94845123456', siret: null, decennialInsurer: 'Mutuelle Bâtiment Assurances' });
+    expect((await agent.get('/organization').expect(200)).body).toEqual(saved);
+
+    const client = await prisma.client.create({ data: { organizationId, type: 'COMPANY', siret: '41234567800021', name: 'SCI Les Tilleuls' } });
+    const quote = await createQuote(agent, client.id);
+    const drawn = vi.spyOn(PDFDocument.prototype, 'text');
+    const pdfText = async (path: string) => {
+      drawn.mockClear();
+      await agent.get(path).buffer(true).parse(binary).expect(200);
+      return drawn.mock.calls.map(([t]) => String(t)).join('\n');
+    };
+    const decennial = 'Assurance responsabilité civile décennale : Mutuelle Bâtiment Assurances, contrat n° DEC-2026-458712, couverture géographique : France métropolitaine.';
+
+    const quoteText = await pdfText(`/quotes/${quote.id}/pdf`);
+    expect(quoteText).toContain(decennial);
+    expect(quoteText).not.toContain('40 €');
+
+    await advance(agent, quote.id, 'SENT', 'SIGNED', 'DEPOSIT_PAID');
+    const { id } = (await agent.post(`/quotes/${quote.id}/convert-to-invoice`).expect(201)).body as { id: string };
+    // Changer d'assureur ensuite ne modifie pas une facture déjà émise.
+    await agent.put('/organization').send({ ...settings, decennialInsurer: 'Autre assureur' }).expect(200);
+    const invoiceText = await pdfText(`/invoices/${id}/pdf`);
+    drawn.mockRestore();
+    expect(invoiceText).toContain(decennial);
+    expect(invoiceText).toContain('TVA intracommunautaire FR94845123456');
+    expect(invoiceText).toMatch(/Date d'échéance du règlement : \d{2}\/\d{2}\/\d{4}\./);
+    expect(invoiceText).toContain('Pas d’escompte pour règlement anticipé.');
+    expect(invoiceText).toContain('pénalités sont exigibles dès le jour suivant la date d’échéance');
+    expect(invoiceText).toContain('Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : 40 € (art. L441-10 du Code de commerce).');
   });
 });

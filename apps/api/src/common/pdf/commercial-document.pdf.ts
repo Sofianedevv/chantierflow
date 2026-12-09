@@ -1,6 +1,7 @@
+import { createRequire } from 'node:module';
 import { StreamableFile } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
-import type { CommercialDocumentSnapshot } from './commercial-document.js';
+import { paymentTerms, type CommercialDocumentSnapshot } from './commercial-document.js';
 
 export interface PdfHeader {
   kind: 'Devis' | 'Facture' | 'Avoir';
@@ -33,29 +34,38 @@ export function legalMentions(s: CommercialDocumentSnapshot, h: Pick<PdfHeader, 
     );
   }
   if (h.kind === 'Facture') {
-    // Snapshots antérieurs sans type : le SIRET n'est conservé que pour un professionnel.
-    const professional = (s.client.type ?? (s.client.siret ? 'COMPANY' : 'INDIVIDUAL')) === 'COMPANY';
     if (h.dueDate) lines.push(`Date d'échéance du règlement : ${day(h.dueDate)}.`);
-    lines.push('Pas d’escompte pour règlement anticipé.');
-    lines.push(
-      'En cas de retard de paiement, des pénalités sont exigibles dès le jour suivant la date d’échéance, ' +
-        (professional
-          ? 'au taux d’intérêt appliqué par la BCE à son opération de refinancement la plus récente majoré de 10 points.'
-          : 'au taux de l’intérêt légal en vigueur.'),
-    );
-    if (professional) {
-      lines.push('Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : 40 € (art. L441-10 du Code de commerce).');
-    }
+    lines.push(...paymentTerms(s).map((t) => t.text));
   }
   return lines;
 }
 
-const bold = (text: string) => ({ text, font: { src: 'Helvetica-Bold' } });
-const right = (text: string, isBold = false) => ({ text, align: { x: 'right' as const }, ...(isBold && { font: { src: 'Helvetica-Bold' } }) });
+// PDF/A interdit les polices standard (non embarquées) : Inter (OFL), embarquée en sous-ensemble.
+const resolve = createRequire(import.meta.url).resolve;
+const REGULAR = resolve('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf');
+const BOLD = resolve('@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf');
 
-/** Rend un devis ou une facture en PDF A4 (pdfkit, polices standard, sans fichier externe). */
-export function renderCommercialPdf(s: CommercialDocumentSnapshot, h: PdfHeader): Promise<Buffer> {
-  const doc = new PDFDocument({ size: 'A4', margin: 50, info: { Title: `${h.kind} ${h.reference}`, Author: s.organization.name } });
+const bold = (text: string) => ({ text, font: { src: BOLD } });
+const right = (text: string, isBold = false) => ({ text, align: { x: 'right' as const }, ...(isBold && { font: { src: BOLD } }) });
+
+/** Pièce jointe PDF/A-3 (facture Factur-X) : fichier, relation au document et métadonnées XMP qui la déclarent. */
+export interface PdfAttachment {
+  name: string;
+  content: string;
+  relationship: 'Alternative' | 'Data' | 'Source' | 'Supplement' | 'Unspecified';
+  xmp: string;
+}
+
+/** Rend un devis ou une facture en PDF/A-3b A4 (pdfkit, polices embarquées), avec une pièce jointe éventuelle. */
+export function renderCommercialPdf(s: CommercialDocumentSnapshot, h: PdfHeader, attachment?: PdfAttachment): Promise<Buffer> {
+  const doc = new PDFDocument({
+    size: 'A4',
+    margin: 50,
+    subset: 'PDF/A-3b',
+    pdfVersion: '1.7',
+    font: REGULAR,
+    info: { Title: `${h.kind} ${h.reference}`, Author: s.organization.name },
+  });
   const chunks: Buffer[] = [];
   const done = new Promise<Buffer>((resolve, reject) => {
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -65,30 +75,30 @@ export function renderCommercialPdf(s: CommercialDocumentSnapshot, h: PdfHeader)
 
   const top = doc.y;
   const o = s.organization;
-  doc.font('Helvetica-Bold').fontSize(18).text(o.name, { width: 240 });
-  doc.font('Helvetica').fontSize(9).fillColor('#555555');
+  doc.font(BOLD).fontSize(18).text(o.name, { width: 240 });
+  doc.font(REGULAR).fontSize(9).fillColor('#555555');
   for (const line of [o.legalForm, o.address, o.siret && `SIRET ${o.siret}`, o.vatNumber && `TVA intracommunautaire ${o.vatNumber}`]) {
     if (line) doc.text(line, { width: 240 });
   }
   const headerBottom = doc.y;
   doc.fillColor('black');
 
-  doc.font('Helvetica-Bold').fontSize(16).text(`${h.kind} ${h.reference}`, 300, top, { width: 245, align: 'right' });
-  doc.font('Helvetica').fontSize(10)
+  doc.font(BOLD).fontSize(16).text(`${h.kind} ${h.reference}`, 300, top, { width: 245, align: 'right' });
+  doc.font(REGULAR).fontSize(10)
     .text(`Date : ${day(h.date)}`, { width: 245, align: 'right' })
     .text(`Statut : ${h.status}`, { width: 245, align: 'right' });
 
   doc.x = 300;
   doc.y = Math.max(doc.y, top + 60) + 10;
   const clientTop = doc.y;
-  doc.font('Helvetica-Bold').text('Client', { width: 245 }).font('Helvetica');
+  doc.font(BOLD).text('Client', { width: 245 }).font(REGULAR);
   for (const line of [s.client.name, s.client.siret && `SIRET ${s.client.siret}`, s.client.address, s.client.email, s.client.phone]) if (line) doc.text(line, { width: 245 });
 
   doc.x = 50;
   // Bloc entreprise plus haut que le bloc client : l'objet passe dessous.
   if (headerBottom > clientTop) doc.y = Math.max(doc.y, headerBottom);
-  doc.moveDown(1.5).font('Helvetica-Bold').fontSize(11).text(`Objet : ${s.title}`).moveDown(0.5);
-  doc.font('Helvetica').fontSize(9);
+  doc.moveDown(1.5).font(BOLD).fontSize(11).text(`Objet : ${s.title}`).moveDown(0.5);
+  doc.font(REGULAR).fontSize(9);
 
   const header = ['Désignation', 'Qté', 'PU HT', 'Remise', 'TVA', 'Total HT'].map((t, i) => (i ? right(t, true) : bold(t)));
   doc.table({
@@ -139,6 +149,12 @@ export function renderCommercialPdf(s: CommercialDocumentSnapshot, h: PdfHeader)
     const y = doc.page.maxY() - height - 2;
     doc.moveTo(50, y - 8).lineTo(545, y - 8).lineWidth(0.5).strokeColor('#bbbbbb').stroke();
     doc.text(mentions, 50, y, { width: 495 });
+  }
+  if (attachment) {
+    // `relationship` (AFRelationship, PDF/A-3) existe dans pdfkit 0.21 mais pas encore dans @types/pdfkit.
+    const options = { name: attachment.name, type: 'text/xml', relationship: attachment.relationship, creationDate: h.date, modifiedDate: h.date };
+    doc.file(Buffer.from(attachment.content), options);
+    doc.appendXML(attachment.xmp);
   }
   doc.end();
   return done;

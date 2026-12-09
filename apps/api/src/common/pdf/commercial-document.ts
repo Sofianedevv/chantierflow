@@ -8,6 +8,7 @@ export type CommercialDocumentSnapshot = {
   organization: {
     name: string;
     siret: string | null;
+    eInvoiceAddress?: string | null;
     address?: string | null;
     legalForm?: string | null;
     vatNumber?: string | null;
@@ -16,7 +17,7 @@ export type CommercialDocumentSnapshot = {
     decennialPolicyNumber?: string | null;
     decennialCoverageZone?: string | null;
   };
-  client: { name: string; email: string | null; phone: string | null; address: string | null; siret?: string | null; type?: ClientType };
+  client: { name: string; email: string | null; phone: string | null; address: string | null; siret?: string | null; eInvoiceAddress?: string | null; type?: ClientType };
   title: string;
   items: { type: string; label: string; quantityMilli: number; unitPriceCents: number; vatRateBp: number; discountBp: number; totalHtCents: number }[];
   depositRateBp: number;
@@ -26,14 +27,37 @@ export type CommercialDocumentSnapshot = {
   };
 };
 
+/**
+ * Conditions de règlement obligatoires d'une facture, avec leur code de note (UNTDID 4451) repris dans le XML Factur-X (BR-FR-05) :
+ * AAB escompte, PMD pénalités de retard, PMT indemnité de recouvrement (professionnels seulement).
+ */
+export function paymentTerms(s: CommercialDocumentSnapshot): { code: 'AAB' | 'PMD' | 'PMT'; text: string }[] {
+  // Snapshots antérieurs sans type : le SIRET n'est conservé que pour un professionnel.
+  const professional = (s.client.type ?? (s.client.siret ? 'COMPANY' : 'INDIVIDUAL')) === 'COMPANY';
+  return [
+    { code: 'AAB', text: 'Pas d’escompte pour règlement anticipé.' },
+    {
+      code: 'PMD',
+      text:
+        'En cas de retard de paiement, des pénalités sont exigibles dès le jour suivant la date d’échéance, ' +
+        (professional
+          ? 'au taux d’intérêt appliqué par la BCE à son opération de refinancement la plus récente majoré de 10 points.'
+          : 'au taux de l’intérêt légal en vigueur.'),
+    },
+    ...(professional
+      ? [{ code: 'PMT' as const, text: 'Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : 40 € (art. L441-10 du Code de commerce).' }]
+      : []),
+  ];
+}
+
 export const snapshotQuoteInclude = {
   organization: {
     select: {
-      name: true, siret: true, address: true, legalForm: true, vatNumber: true, vatExempt: true,
+      name: true, siret: true, eInvoiceAddress: true, address: true, legalForm: true, vatNumber: true, vatExempt: true,
       decennialInsurer: true, decennialPolicyNumber: true, decennialCoverageZone: true,
     },
   },
-  client: { select: { name: true, email: true, phone: true, address: true, siret: true, type: true } },
+  client: { select: { name: true, email: true, phone: true, address: true, siret: true, eInvoiceAddress: true, type: true } },
   items: { orderBy: { position: 'asc' } },
 } satisfies Prisma.QuoteInclude;
 

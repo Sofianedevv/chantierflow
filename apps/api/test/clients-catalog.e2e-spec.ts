@@ -6,6 +6,7 @@ import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { demoSiret } from '../src/demo/demo-data.js';
 
 type Body = Record<string, unknown>;
 const item = { type: 'LABOR', label: 'Pose', quantityMilli: 1000, unitPriceCents: 10_000, vatRateBp: 1000 };
@@ -32,7 +33,8 @@ describe('Clients et catalogue (e2e)', () => {
     const agent = request.agent(app.getHttpServer());
     await agent
       .post('/auth/register')
-      .send({ organizationName: `Org ${label}`, name: `Patron ${label}`, email: `${label}+${run}@clients.e2e.test`, password: 'motdepasse-e2e' })
+      // SIRET fictif unique : requis pour facturer un professionnel.
+      .send({ organizationName: `Org ${label}`, siret: demoSiret(), name: `Patron ${label}`, email: `${label}+${run}@clients.e2e.test`, password: 'motdepasse-e2e' })
       .expect(201);
     return agent;
   }

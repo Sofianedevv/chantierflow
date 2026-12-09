@@ -16,6 +16,7 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved: (cli
       type: client?.type ?? "INDIVIDUAL",
       name: client?.name ?? "",
       siret: client?.siret ?? "",
+      eInvoiceAddress: client?.eInvoiceAddress ?? "",
       email: client?.email ?? "",
       phone: client?.phone ?? "",
       address: client?.address ?? "",
@@ -55,6 +56,14 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved: (cli
           <label className="label" htmlFor="client-siret">SIRET</label>
           <input id="client-siret" className="input tabular-nums" inputMode="numeric" placeholder="14 chiffres" {...register("siret")} />
           {fieldError(errors.siret?.message)}
+        </div>
+      )}
+      {isCompany && (
+        <div>
+          <label className="label" htmlFor="client-einvoice-address">Adresse de facturation électronique</label>
+          <input id="client-einvoice-address" className="input tabular-nums" placeholder="Son SIREN par défaut" aria-describedby="client-einvoice-address-hint" {...register("eInvoiceAddress")} />
+          <p id="client-einvoice-address-hint" className="mt-1 text-sm text-slate-600">Celle publiée par le client dans l&apos;annuaire, si elle diffère de son SIREN.</p>
+          {fieldError(errors.eInvoiceAddress?.message)}
         </div>
       )}
       <div>

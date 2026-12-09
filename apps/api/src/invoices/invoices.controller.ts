@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, StreamableFile } from '@nestjs/common';
 import { markInvoicePaidSchema, type AuthUser, type MarkInvoicePaidInput } from '@chantierflow/shared';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { pdfFile } from '../common/pdf/commercial-document.pdf.js';
@@ -36,6 +36,18 @@ export class InvoicesController {
   @Post(':id/credit-note')
   createCreditNote(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.invoices.createCreditNote(user.organizationId, id);
+  }
+
+  @Post(':id/e-invoice')
+  @HttpCode(200)
+  submitEInvoice(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.invoices.submitToPlatform(user.organizationId, id);
+  }
+
+  @Get(':id/facturx-xml')
+  async facturXml(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    const { xml, filename } = await this.invoices.facturXml(user.organizationId, id);
+    return new StreamableFile(Buffer.from(xml), { type: 'application/xml; charset=utf-8', disposition: `inline; filename="${filename}"` });
   }
 
   @Get(':id/pdf')

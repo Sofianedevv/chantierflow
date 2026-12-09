@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
 
 const settingsSelect = {
-  name: true, legalForm: true, siret: true, vatNumber: true, vatExempt: true, phone: true, email: true, address: true,
+  name: true, legalForm: true, siret: true, eInvoiceAddress: true, vatNumber: true, vatExempt: true, phone: true, email: true, address: true,
   decennialInsurer: true, decennialPolicyNumber: true, decennialCoverageZone: true,
 } as const;
 

@@ -13,6 +13,7 @@ Object.assign(process.env, {
   STORAGE_ROOT: join(tmpdir(), `chantierflow-e2e-${process.pid}`),
   S3_BUCKET: '',
   RESEND_API_KEY: '',
+  B2BROUTER_API_KEY: '',
 });
 
 export default defineConfig({

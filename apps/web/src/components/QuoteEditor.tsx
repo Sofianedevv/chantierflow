@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Ban, Banknote, BookmarkPlus, Copy, FileDown, HardHat, Library, Mail, Plus, Receipt, ReceiptText, Share2, ThumbsDown, Trash2, UserPlus } from "lucide-react";
+import { Ban, Banknote, BookmarkPlus, Copy, FileCode, FileDown, HardHat, Library, Mail, Plus, Receipt, ReceiptText, Send, Share2, ThumbsDown, Trash2, UserPlus } from "lucide-react";
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
@@ -11,7 +11,7 @@ import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/hooks/useToast";
 import { api, date, eur, pct } from "@/lib/api";
 import { StatusBadge } from "@/components/States";
-import { depositMethodLabels, isOverdue } from "@/lib/labels";
+import { depositMethodLabels, eInvoiceStatusLabels, isOverdue } from "@/lib/labels";
 import type { CatalogItem, Client, Invoice, Quote } from "@/lib/types";
 
 // Saisie en unités humaines (€, %, quantités décimales) ; l'API reçoit centimes, points de base et millièmes.
@@ -382,6 +382,12 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
     await api(`/invoices/${invoice!.id}/reminders`, { method: "POST" });
     return { text: "Relance envoyée au client" };
   });
+  // Facture ou avoir B2B : même dépôt sur la Plateforme Agréée.
+  const transmit = (target: Invoice) => run(`transmit-${target.id}`, async () => {
+    const sent = await api<Invoice>(`/invoices/${target.id}/e-invoice`, { method: "POST" });
+    const label = sent.kind === "CREDIT_NOTE" ? `Avoir ${sent.reference} transmis` : `Facture ${sent.reference} transmise`;
+    return { text: `${label} à la PA de démo (flux ${sent.eInvoiceFlowId})` };
+  })();
   const creditNote = run("credit", async () => {
     const created = await api<Invoice>(`/invoices/${invoice!.id}/credit-note`, { method: "POST" });
     return { text: `Avoir ${created.reference} émis : la facture est annulée, le devis peut être refacturé` };
@@ -412,7 +418,14 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
         <div className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3">
           <p className="flex items-center justify-between gap-2 text-sm font-semibold">
             Facture {invoice.reference}
-            {overdue && <StatusBadge tone="red">En retard</StatusBadge>}
+            <span className="flex gap-1.5">
+              {overdue && <StatusBadge tone="red">En retard</StatusBadge>}
+              <StatusBadge tone="teal">Conforme Factur-X</StatusBadge>
+            </span>
+          </p>
+          <p className={`text-sm ${invoice.eInvoiceStatus === "REFUSED" || invoice.eInvoiceStatus === "ERROR" ? "text-red-700" : "text-slate-600"}`}>
+            {eInvoiceStatusLabels[invoice.eInvoiceStatus]}
+            {invoice.eInvoiceStatusReason && ` : ${invoice.eInvoiceStatusReason}`}
           </p>
           <p className="text-sm text-slate-600">
             {invoice.status === "PAID" && invoice.paidAt
@@ -421,6 +434,10 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
             {invoice.reminderCount > 0 && ` · ${invoice.reminderCount} relance${invoice.reminderCount > 1 ? "s" : ""}, dernière le ${date(invoice.lastReminderAt)}`}
           </p>
           <a className="btn" href={`/api/invoices/${invoice.id}/pdf`} download><Receipt className="size-4.5" /> PDF de la facture</a>
+          <a className="btn btn-ghost text-slate-600" href={`/api/invoices/${invoice.id}/facturx-xml`} target="_blank" rel="noopener"><FileCode className="size-4.5" /> XML Factur-X</a>
+          {invoice.eInvoiceStatus === "READY" && (
+            <button type="button" className="btn" aria-busy={busy === `transmit-${invoice.id}`} disabled={!!busy} onClick={() => transmit(invoice)}><Send className="size-4.5" /> Transmettre (PA Démo)</button>
+          )}
           {invoice.status === "UNPAID" && (
             <>
               <button type="button" className={`btn ${overdue ? "btn-primary" : ""}`} aria-busy={busy === "remind"} disabled={!!busy} onClick={remind}><Mail className="size-4.5" /> Envoyer une relance</button>
@@ -440,9 +457,16 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
         )
       )}
       {history.map((i) => (
-        <a key={i.id} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-950" href={`/api/invoices/${i.id}/pdf`} download>
-          <FileDown className="size-4" /> {i.kind === "CREDIT_NOTE" ? "Avoir" : "Facture annulée"} {i.reference}
-        </a>
+        <div key={i.id} className="flex items-center justify-between gap-2">
+          <a className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-950" href={`/api/invoices/${i.id}/pdf`} download>
+            <FileDown className="size-4" /> {i.kind === "CREDIT_NOTE" ? "Avoir" : "Facture annulée"} {i.reference}
+          </a>
+          {i.kind === "CREDIT_NOTE" && i.eInvoiceStatus === "READY" && (
+            <button type="button" className="btn btn-ghost text-slate-600" aria-busy={busy === `transmit-${i.id}`} disabled={!!busy} onClick={() => transmit(i)}>
+              <Send className="size-4" /> Transmettre (PA Démo)
+            </button>
+          )}
+        </div>
       ))}
 
       <div className="mt-2 flex flex-col gap-2 border-t border-slate-100 pt-3">

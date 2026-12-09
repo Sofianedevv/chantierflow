@@ -13,6 +13,7 @@ export type Quote = {
   depositRateBp: number;
   totalTtcCents: number;
   depositCents: number;
+  depositPaidAt?: string | null;
   items?: QuoteItem[];
 };
 export type Invoice = { id: string; quoteId: string; reference: string };

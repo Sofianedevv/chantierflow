@@ -1,4 +1,8 @@
-// Les modèles métier seront ajoutés ici. Migrations : `npm run db:migrate -w @chantierflow/api`.
+// Montants en centimes (Int), taux en points de base (10000 = 100 %), quantités en millièmes.
+// Multi-tenant : chaque donnée métier porte organizationId ; les relations entre entités métier
+// passent par une clé composite (id, organizationId) pour interdire tout lien inter-organisation.
+// Les CHECK (montants >= 0, taux 0..10000) sont ajoutés en SQL dans la migration initiale.
+// Migrations : `npm run db:migrate -w @chantierflow/api`.
 
 generator client {
   provider            = "prisma-client"
@@ -9,4 +13,226 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  COLLABORATOR
+}
+
+// Doit rester aligné sur quoteStatusSchema (@chantierflow/shared).
+enum QuoteStatus {
+  DRAFT
+  SENT
+  SIGNED
+  DEPOSIT_PAID
+  IN_PROGRESS
+  INVOICED
+  PAID
+}
+
+enum QuoteItemType {
+  LABOR
+  MATERIAL
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PAID
+}
+
+enum PhotoType {
+  BEFORE
+  AFTER
+}
+
+model Organization {
+  id              String   @id @default(uuid())
+  name            String
+  siret           String?  @unique
+  // Dernier numéro de facture attribué ; incrémenté dans la transaction qui crée la facture (pas de trou).
+  invoiceSequence Int      @default(0) @map("invoice_sequence")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  users         User[]
+  clients       Client[]
+  quotes        Quote[]
+  invoices      Invoice[]
+  interventions Intervention[]
+  signedTokens  SignedToken[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  email          String   @unique
+  name           String
+  passwordHash   String   @map("password_hash")
+  role           Role     @default(COLLABORATOR)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+model Client {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  name           String
+  email          String?
+  phone          String?
+  address        String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quotes        Quote[]
+  interventions Intervention[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, name])
+  @@map("clients")
+}
+
+model Quote {
+  id               String      @id @default(uuid())
+  organizationId   String      @map("organization_id")
+  clientId         String      @map("client_id")
+  title            String
+  status           QuoteStatus @default(DRAFT)
+  globalDiscountBp Int         @default(0) @map("global_discount_bp")
+  depositRateBp    Int         @default(3000) @map("deposit_rate_bp")
+  // Totaux recalculés par computeQuoteTotals (@chantierflow/shared) à chaque modification des lignes.
+  subtotalHtCents  Int         @default(0) @map("subtotal_ht_cents")
+  totalHtCents     Int         @default(0) @map("total_ht_cents")
+  totalVatCents    Int         @default(0) @map("total_vat_cents")
+  totalTtcCents    Int         @default(0) @map("total_ttc_cents")
+  depositCents     Int         @default(0) @map("deposit_cents")
+  validUntil       DateTime?   @map("valid_until")
+  sentAt           DateTime?   @map("sent_at")
+  signedAt         DateTime?   @map("signed_at")
+  depositPaidAt    DateTime?   @map("deposit_paid_at")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client        Client         @relation(fields: [clientId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  items         QuoteItem[]
+  invoice       Invoice?
+  interventions Intervention[]
+  signedTokens  SignedToken[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, status])
+  @@index([clientId])
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id             String        @id @default(uuid())
+  quoteId        String        @map("quote_id")
+  type           QuoteItemType
+  label          String
+  quantityMilli  Int           @map("quantity_milli")
+  unitPriceCents Int           @map("unit_price_cents")
+  vatRateBp      Int           @map("vat_rate_bp")
+  discountBp     Int           @default(0) @map("discount_bp")
+  // HT de la ligne après remise ligne, avant remise globale.
+  totalHtCents   Int           @map("total_ht_cents")
+  position       Int
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@unique([quoteId, position])
+  @@map("quote_items")
+}
+
+model Invoice {
+  id               String        @id @default(uuid())
+  organizationId   String        @map("organization_id")
+  quoteId          String        @map("quote_id")
+  number           Int
+  status           InvoiceStatus @default(UNPAID)
+  // Montants figés à l'émission : ne jamais les recalculer depuis le devis.
+  totalHtCents     Int           @map("total_ht_cents")
+  totalVatCents    Int           @map("total_vat_cents")
+  totalTtcCents    Int           @map("total_ttc_cents")
+  depositPaidCents Int           @default(0) @map("deposit_paid_cents")
+  amountDueCents   Int           @map("amount_due_cents")
+  issuedAt         DateTime      @default(now()) @map("issued_at")
+  dueAt            DateTime?     @map("due_at")
+  paidAt           DateTime?     @map("paid_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quote        Quote        @relation(fields: [quoteId, organizationId], references: [id, organizationId], onDelete: NoAction)
+
+  @@unique([quoteId, organizationId])
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+  @@map("invoices")
+}
+
+model Intervention {
+  id             String    @id @default(uuid())
+  organizationId String    @map("organization_id")
+  clientId       String    @map("client_id")
+  quoteId        String?   @map("quote_id")
+  scheduledAt    DateTime? @map("scheduled_at")
+  startedAt      DateTime? @map("started_at")
+  completedAt    DateTime? @map("completed_at")
+  notes          String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client              @relation(fields: [clientId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  quote        Quote?              @relation(fields: [quoteId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  photos       InterventionPhoto[]
+
+  @@index([organizationId, scheduledAt])
+  @@index([clientId])
+  @@index([quoteId])
+  @@map("interventions")
+}
+
+model InterventionPhoto {
+  id             String    @id @default(uuid())
+  interventionId String    @map("intervention_id")
+  type           PhotoType
+  // Clé de l'objet dans le stockage (S3 ou équivalent), jamais une URL publique.
+  storageKey     String    @unique @map("storage_key")
+  caption        String?
+  takenAt        DateTime  @default(now()) @map("taken_at")
+
+  intervention Intervention @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+
+  @@index([interventionId, type])
+  @@map("intervention_photos")
+}
+
+// Accès portail client sans compte. Seul le hash SHA-256 du token est stocké.
+model SignedToken {
+  id             String    @id @default(uuid())
+  organizationId String    @map("organization_id")
+  quoteId        String    @map("quote_id")
+  tokenHash      String    @unique @map("token_hash")
+  expiresAt      DateTime  @map("expires_at")
+  revokedAt      DateTime? @map("revoked_at")
+  lastUsedAt     DateTime? @map("last_used_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quote        Quote        @relation(fields: [quoteId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([quoteId])
+  @@index([organizationId, expiresAt])
+  @@map("signed_tokens")
 }

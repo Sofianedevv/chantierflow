@@ -31,6 +31,14 @@ enum QuoteStatus {
   PAID
 }
 
+// Doit rester aligné sur depositMethodSchema (@chantierflow/shared).
+enum DepositMethod {
+  STRIPE
+  TRANSFER
+  CHECK
+  CASH
+}
+
 enum QuoteItemType {
   LABOR
   MATERIAL
@@ -118,6 +126,9 @@ model Quote {
   sentAt           DateTime?   @map("sent_at")
   signedAt         DateTime?   @map("signed_at")
   depositPaidAt    DateTime?   @map("deposit_paid_at")
+  // Trace de l'encaissement : STRIPE (webhook, référence = session Checkout) ou saisie manuelle de l'artisan.
+  depositMethod    DepositMethod? @map("deposit_method")
+  depositReference String?     @map("deposit_reference")
   // Signature électronique simple depuis le portail client (horodatage : signedAt).
   signerName       String?     @map("signer_name")
   signerIp         String?     @map("signer_ip")

@@ -54,6 +54,7 @@ async function createQuote(
       sentAt: reached('SENT') ? days(-20) : null,
       signedAt: reached('SIGNED') ? days(-15) : null,
       depositPaidAt: reached('DEPOSIT_PAID') ? days(-12) : null,
+      depositMethod: reached('DEPOSIT_PAID') ? 'TRANSFER' : null,
       items: {
         create: items.map((item, position) => ({
           type: item.type,

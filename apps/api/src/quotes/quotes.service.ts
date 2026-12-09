@@ -7,6 +7,7 @@ import {
   type CreateQuoteInput,
   type QuoteItemInput,
   type QuoteStatus,
+  type RecordDepositInput,
   type UpdateQuoteInput,
 } from '@chantierflow/shared';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -26,10 +27,14 @@ export const quoteStatusLabels: Record<QuoteStatus, string> = {
   PAID: 'Payé',
 };
 
-const statusTimestamps: Partial<Record<QuoteStatus, 'sentAt' | 'signedAt' | 'depositPaidAt'>> = {
+const statusTimestamps: Partial<Record<QuoteStatus, 'sentAt' | 'signedAt'>> = {
   SENT: 'sentAt',
   SIGNED: 'signedAt',
-  DEPOSIT_PAID: 'depositPaidAt',
+};
+
+const asConflict = (e: unknown): never => {
+  if (e instanceof InvalidQuoteTransitionError) throw new ConflictException(e.message);
+  throw e;
 };
 
 /** Montants recalculés serveur + lignes prêtes à insérer ; les montants envoyés par le client sont ignorés. */
@@ -122,21 +127,50 @@ export class QuotesService {
     return this.get(organizationId, id);
   }
 
+  /** IN_PROGRESS crée aussi l'intervention du chantier, dans la même transaction, si elle n'existe pas encore. */
   async changeStatus(organizationId: string, id: string, { status }: ChangeQuoteStatusInput) {
     const quote = await this.get(organizationId, id);
     try {
       transitionQuote(quote.status, status, quote);
     } catch (e) {
-      if (e instanceof InvalidQuoteTransitionError) throw new ConflictException(e.message);
-      throw e;
+      asConflict(e);
     }
     const stamp = statusTimestamps[status];
-    const { count } = await this.prisma.quote.updateMany({
-      where: { id, organizationId, status: quote.status },
-      data: { status, ...(stamp && { [stamp]: new Date() }) },
+    await this.prisma.$transaction(async (tx) => {
+      // Le filtre sur le statut lu verrouille la ligne : un seul changement concurrent aboutit.
+      const { count } = await tx.quote.updateMany({
+        where: { id, organizationId, status: quote.status },
+        data: { status, ...(stamp && { [stamp]: new Date() }) },
+      });
+      if (!count) throw new ConflictException('Le devis a été modifié entre-temps, réessayez');
+      if (status === 'IN_PROGRESS' && !(await tx.intervention.count({ where: { quoteId: id, organizationId } }))) {
+        const now = new Date();
+        await tx.intervention.create({ data: { organizationId, clientId: quote.clientId, quoteId: id, scheduledAt: now, startedAt: now } });
+      }
     });
-    if (!count) throw new ConflictException('Le devis a été modifié entre-temps, réessayez');
     return this.get(organizationId, id);
+  }
+
+  /**
+   * Encaissement manuel de l'acompte (virement, chèque, espèces) : SIGNED -> DEPOSIT_PAID avec sa trace.
+   * Idempotent : un acompte déjà enregistré (manuellement ou par Stripe) renvoie le devis sans rien changer.
+   */
+  async recordDeposit(organizationId: string, id: string, { method, paidAt, reference }: RecordDepositInput) {
+    const quote = await this.get(organizationId, id);
+    if (quote.depositPaidAt) return quote;
+    try {
+      transitionQuote(quote.status, 'DEPOSIT_PAID', quote);
+    } catch (e) {
+      asConflict(e);
+    }
+    const { count } = await this.prisma.quote.updateMany({
+      where: { id, organizationId, status: 'SIGNED', depositPaidAt: null },
+      data: { status: 'DEPOSIT_PAID', depositPaidAt: paidAt ?? new Date(), depositMethod: method, depositReference: reference || null },
+    });
+    const current = await this.get(organizationId, id);
+    // Perdu contre un webhook Stripe ou un double clic : l'acompte est bien enregistré, c'est le résultat attendu.
+    if (!count && !current.depositPaidAt) throw new ConflictException('Le devis a été modifié entre-temps, réessayez');
+    return current;
   }
 
   async pdf(organizationId: string, id: string) {

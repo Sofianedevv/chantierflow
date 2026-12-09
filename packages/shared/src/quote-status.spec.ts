@@ -18,6 +18,8 @@ describe('transitionQuote', () => {
     ['DEPOSIT_PAID', 'IN_PROGRESS', withDeposit],
     ['SIGNED', 'IN_PROGRESS', noDeposit],
     ['IN_PROGRESS', 'INVOICED', withDeposit],
+    ['SIGNED', 'INVOICED', noDeposit],
+    ['DEPOSIT_PAID', 'INVOICED', withDeposit],
     ['INVOICED', 'PAID', withDeposit],
   ])('autorise %s -> %s', (from, to, ctx) => {
     expect(transitionQuote(from, to, ctx)).toBe(to);
@@ -25,6 +27,10 @@ describe('transitionQuote', () => {
 
   it("refuse le démarrage d'un chantier dont l'acompte n'est pas payé", () => {
     expect(() => transitionQuote('SIGNED', 'IN_PROGRESS', withDeposit)).toThrow(/acompte doit être payé/);
+  });
+
+  it("refuse la facturation d'un devis signé dont l'acompte n'est pas payé", () => {
+    expect(() => transitionQuote('SIGNED', 'INVOICED', withDeposit)).toThrow(/acompte doit être payé/);
   });
 
   it("refuse DEPOSIT_PAID sur un devis sans acompte", () => {
@@ -46,7 +52,9 @@ describe('transitionQuote', () => {
     'SENT>SIGNED',
     'SIGNED>DEPOSIT_PAID',
     'SIGNED>IN_PROGRESS',
+    'SIGNED>INVOICED',
     'DEPOSIT_PAID>IN_PROGRESS',
+    'DEPOSIT_PAID>INVOICED',
     'IN_PROGRESS>INVOICED',
     'INVOICED>PAID',
   ]);

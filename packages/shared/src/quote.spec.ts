@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeQuoteStatusSchema, createQuoteSchema, formatInvoiceNumber, updateQuoteSchema } from './quote.js';
+import { changeQuoteStatusSchema, createQuoteSchema, formatInvoiceNumber, recordDepositSchema, updateQuoteSchema } from './quote.js';
 
 const item = { type: 'LABOR', label: 'Pose', quantityMilli: 1000, unitPriceCents: 10_000, vatRateBp: 1000 } as const;
 const clientId = '0b8f3c1e-2d4a-4f6b-9c8d-7e6f5a4b3c2d';
@@ -17,6 +17,17 @@ describe('schémas devis', () => {
   it('refuse les montants fournis par le client et INVOICED via le changement de statut', () => {
     expect(createQuoteSchema.parse({ clientId, title: 'T', items: [item], totalTtcCents: 1 })).not.toHaveProperty('totalTtcCents');
     expect(changeQuoteStatusSchema.safeParse({ status: 'INVOICED' }).success).toBe(false);
+    expect(changeQuoteStatusSchema.safeParse({ status: 'DEPOSIT_PAID' }).success).toBe(false);
+  });
+
+  it("valide l'encaissement manuel de l'acompte", () => {
+    expect(recordDepositSchema.parse({ method: 'CHECK', paidAt: '2026-12-01', reference: ' Chèque 0042 ' })).toEqual({
+      method: 'CHECK',
+      paidAt: new Date('2026-12-01'),
+      reference: 'Chèque 0042',
+    });
+    expect(recordDepositSchema.safeParse({ method: 'STRIPE' }).success).toBe(false);
+    expect(recordDepositSchema.safeParse({ method: 'CASH', paidAt: new Date(Date.now() + 3 * 86_400_000) }).success).toBe(false);
   });
 
   it('formate le numéro de facture', () => {

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ArrowRight, HardHat, Receipt, Send, Wallet } from "lucide-react";
-import type { QuoteStatus } from "@chantierflow/shared";
+import { canTransitionQuote, type QuoteStatus } from "@chantierflow/shared";
 import { NewQuoteButton, QuoteTable } from "@/components/QuoteTable";
 import { Empty, ErrorNote, Loading } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
@@ -15,14 +15,16 @@ const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 function Kpis({ quotes }: { quotes: Quote[] }) {
   const pending = quotes.filter(isIn("SENT"));
   const active = quotes.filter(isIn("IN_PROGRESS"));
-  const toStart = quotes.filter(isIn("SIGNED", "DEPOSIT_PAID"));
+  // Même règle que le bouton « Démarrer le chantier » : un devis signé dont l'acompte est attendu n'est pas à démarrer.
+  const toStart = quotes.filter((q) => canTransitionQuote(q.status, "IN_PROGRESS", q));
+  const awaitingDeposit = quotes.filter((q) => q.status === "SIGNED" && q.depositCents > 0);
   const invoiced = quotes.filter(isIn("INVOICED", "PAID"));
   const paid = quotes.filter(isIn("PAID"));
   // Encaissé : devis soldés en entier, plus les acomptes déjà réglés sur les autres.
   const deposits = quotes.filter((q) => q.status !== "PAID" && q.depositPaidAt);
   const kpis = [
     { label: "Devis en attente", value: eur(sum(pending)), hint: `${plural(pending.length, "envoyé")}, à signer`, icon: Send, tone: "bg-sky-50 text-sky-700" },
-    { label: "Chantiers actifs", value: String(active.length), hint: `${plural(toStart.length, "signé")} à démarrer`, icon: HardHat, tone: "bg-amber-50 text-amber-600" },
+    { label: "Chantiers actifs", value: String(active.length), hint: `${plural(toStart.length, "signé")} à démarrer${awaitingDeposit.length ? `, ${awaitingDeposit.length} en attente d'acompte` : ""}`, icon: HardHat, tone: "bg-amber-50 text-amber-600" },
     { label: "Facturé TTC", value: eur(sum(invoiced)), hint: plural(invoiced.length, "facture"), icon: Receipt, tone: "bg-brand-50 text-brand-600" },
     { label: "Encaissé TTC", value: eur(sum(paid) + sum(deposits, (q) => q.depositCents)), hint: `dont ${plural(deposits.length, "acompte")}`, icon: Wallet, tone: "bg-emerald-50 text-emerald-700" },
   ];

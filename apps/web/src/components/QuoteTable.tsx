@@ -33,7 +33,8 @@ function RowActions({ quote, invoice }: { quote: Quote; invoice?: Invoice }) {
 
 /** Devis en tableau dès 768 px, en cartes empilées en dessous. */
 export function QuoteTable({ quotes, invoices }: { quotes: Quote[]; invoices?: Invoice[] }) {
-  const invoiceOf = (q: Quote) => invoices?.find((i) => i.quoteId === q.id);
+  // Facture en cours du devis (pas un avoir ni une facture annulée).
+  const invoiceOf = (q: Quote) => invoices?.find((i) => i.quoteId === q.id && i.kind === "INVOICE" && i.status !== "CANCELLED");
   return (
     <div className="card overflow-hidden p-0">
       <ul className="divide-y divide-slate-100 md:hidden">

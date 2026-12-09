@@ -29,9 +29,11 @@ enum QuoteStatus {
   IN_PROGRESS
   INVOICED
   PAID
+  DECLINED
+  CANCELLED
 }
 
-// Doit rester aligné sur depositMethodSchema (@chantierflow/shared).
+// Doit rester aligné sur depositMethodSchema (@chantierflow/shared). Sert aussi au règlement des factures.
 enum DepositMethod {
   STRIPE
   TRANSFER
@@ -44,9 +46,23 @@ enum QuoteItemType {
   MATERIAL
 }
 
+// CANCELLED : facture annulée par un avoir (jamais supprimée).
 enum InvoiceStatus {
   UNPAID
   PAID
+  CANCELLED
+}
+
+// Doit rester aligné sur invoiceKindSchema (@chantierflow/shared).
+enum InvoiceKind {
+  INVOICE
+  CREDIT_NOTE
+}
+
+// Doit rester aligné sur clientTypeSchema (@chantierflow/shared).
+enum ClientType {
+  INDIVIDUAL
+  COMPANY
 }
 
 enum PhotoType {
@@ -55,13 +71,15 @@ enum PhotoType {
 }
 
 model Organization {
-  id              String   @id @default(uuid())
-  name            String
-  siret           String?  @unique
+  id                 String   @id @default(uuid())
+  name               String
+  siret              String?  @unique
   // Dernier numéro de facture attribué ; incrémenté dans la transaction qui crée la facture (pas de trou).
-  invoiceSequence Int      @default(0) @map("invoice_sequence")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  invoiceSequence    Int      @default(0) @map("invoice_sequence")
+  // Série distincte pour les avoirs (AV-…), même principe.
+  creditNoteSequence Int      @default(0) @map("credit_note_sequence")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
 
   users         User[]
   clients       Client[]
@@ -69,6 +87,7 @@ model Organization {
   invoices      Invoice[]
   interventions Intervention[]
   signedTokens  SignedToken[]
+  catalogItems  ServiceCatalogItem[]
 
   @@map("organizations")
 }
@@ -90,14 +109,17 @@ model User {
 }
 
 model Client {
-  id             String   @id @default(uuid())
-  organizationId String   @map("organization_id")
+  id             String     @id @default(uuid())
+  organizationId String     @map("organization_id")
+  type           ClientType @default(INDIVIDUAL)
   name           String
   email          String?
   phone          String?
   address        String?
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  // Obligatoire pour un COMPANY, absent pour un INDIVIDUAL (CHECK SQL).
+  siret          String?
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
 
   organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   quotes        Quote[]
@@ -109,36 +131,37 @@ model Client {
 }
 
 model Quote {
-  id               String      @id @default(uuid())
-  organizationId   String      @map("organization_id")
-  clientId         String      @map("client_id")
+  id               String         @id @default(uuid())
+  organizationId   String         @map("organization_id")
+  clientId         String         @map("client_id")
   title            String
-  status           QuoteStatus @default(DRAFT)
-  globalDiscountBp Int         @default(0) @map("global_discount_bp")
-  depositRateBp    Int         @default(3000) @map("deposit_rate_bp")
+  status           QuoteStatus    @default(DRAFT)
+  globalDiscountBp Int            @default(0) @map("global_discount_bp")
+  depositRateBp    Int            @default(3000) @map("deposit_rate_bp")
   // Totaux recalculés par computeQuoteTotals (@chantierflow/shared) à chaque modification des lignes.
-  subtotalHtCents  Int         @default(0) @map("subtotal_ht_cents")
-  totalHtCents     Int         @default(0) @map("total_ht_cents")
-  totalVatCents    Int         @default(0) @map("total_vat_cents")
-  totalTtcCents    Int         @default(0) @map("total_ttc_cents")
-  depositCents     Int         @default(0) @map("deposit_cents")
-  validUntil       DateTime?   @map("valid_until")
-  sentAt           DateTime?   @map("sent_at")
-  signedAt         DateTime?   @map("signed_at")
-  depositPaidAt    DateTime?   @map("deposit_paid_at")
+  subtotalHtCents  Int            @default(0) @map("subtotal_ht_cents")
+  totalHtCents     Int            @default(0) @map("total_ht_cents")
+  totalVatCents    Int            @default(0) @map("total_vat_cents")
+  totalTtcCents    Int            @default(0) @map("total_ttc_cents")
+  depositCents     Int            @default(0) @map("deposit_cents")
+  validUntil       DateTime?      @map("valid_until")
+  sentAt           DateTime?      @map("sent_at")
+  signedAt         DateTime?      @map("signed_at")
+  depositPaidAt    DateTime?      @map("deposit_paid_at")
   // Trace de l'encaissement : STRIPE (webhook, référence = session Checkout) ou saisie manuelle de l'artisan.
   depositMethod    DepositMethod? @map("deposit_method")
-  depositReference String?     @map("deposit_reference")
+  depositReference String?        @map("deposit_reference")
   // Signature électronique simple depuis le portail client (horodatage : signedAt).
-  signerName       String?     @map("signer_name")
-  signerIp         String?     @map("signer_ip")
-  createdAt        DateTime    @default(now()) @map("created_at")
-  updatedAt        DateTime    @updatedAt @map("updated_at")
+  signerName       String?        @map("signer_name")
+  signerIp         String?        @map("signer_ip")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
 
   organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   client        Client         @relation(fields: [clientId, organizationId], references: [id, organizationId], onDelete: NoAction)
   items         QuoteItem[]
-  invoice       Invoice?
+  // Au plus une facture active (non annulée) : garanti par le verrou de statut du devis à la conversion.
+  invoices      Invoice[]
   interventions Intervention[]
   signedTokens  SignedToken[]
 
@@ -168,31 +191,43 @@ model QuoteItem {
 }
 
 model Invoice {
-  id               String        @id @default(uuid())
-  organizationId   String        @map("organization_id")
-  quoteId          String        @map("quote_id")
-  number           Int
-  status           InvoiceStatus @default(UNPAID)
+  id                String         @id @default(uuid())
+  organizationId    String         @map("organization_id")
+  quoteId           String         @map("quote_id")
+  kind              InvoiceKind    @default(INVOICE)
+  // Avoir : facture qu'il annule (un seul avoir par facture).
+  creditedInvoiceId String?        @map("credited_invoice_id")
+  number            Int
+  status            InvoiceStatus  @default(UNPAID)
   // Montants figés à l'émission : ne jamais les recalculer depuis le devis.
-  totalHtCents     Int           @map("total_ht_cents")
-  totalVatCents    Int           @map("total_vat_cents")
-  totalTtcCents    Int           @map("total_ttc_cents")
-  depositPaidCents Int           @default(0) @map("deposit_paid_cents")
-  amountDueCents   Int           @map("amount_due_cents")
+  totalHtCents      Int            @map("total_ht_cents")
+  totalVatCents     Int            @map("total_vat_cents")
+  totalTtcCents     Int            @map("total_ttc_cents")
+  depositPaidCents  Int            @default(0) @map("deposit_paid_cents")
+  amountDueCents    Int            @map("amount_due_cents")
   // Copie figée entreprise / client / lignes / ventilation TVA (InvoiceSnapshot). Un trigger SQL
   // interdit toute modification des champs d'émission : seuls status, paid_at et due_at évoluent.
-  snapshot         Json
-  issuedAt        DateTime      @default(now()) @map("issued_at")
-  dueAt            DateTime?     @map("due_at")
-  paidAt           DateTime?     @map("paid_at")
-  createdAt        DateTime      @default(now()) @map("created_at")
-  updatedAt        DateTime      @updatedAt @map("updated_at")
+  snapshot          Json
+  issuedAt          DateTime       @default(now()) @map("issued_at")
+  dueAt             DateTime?      @map("due_at")
+  paidAt            DateTime?      @map("paid_at")
+  paymentMethod     DepositMethod? @map("payment_method")
+  paymentReference  String?        @map("payment_reference")
+  // Trace des relances envoyées au client.
+  reminderCount     Int            @default(0) @map("reminder_count")
+  lastReminderAt    DateTime?      @map("last_reminder_at")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  quote        Quote        @relation(fields: [quoteId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quote           Quote        @relation(fields: [quoteId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  creditedInvoice Invoice?     @relation("CreditNote", fields: [creditedInvoiceId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  creditNote      Invoice?     @relation("CreditNote")
 
-  @@unique([quoteId, organizationId])
-  @@unique([organizationId, number])
+  @@unique([id, organizationId])
+  @@unique([creditedInvoiceId, organizationId])
+  @@unique([organizationId, kind, number])
+  @@index([quoteId])
   @@index([organizationId, status])
   @@map("invoices")
 }
@@ -233,6 +268,22 @@ model InterventionPhoto {
 
   @@index([interventionId, type])
   @@map("intervention_photos")
+}
+
+// Prestation ou matériau réutilisable, inséré comme ligne de devis (les valeurs sont copiées, pas liées).
+model ServiceCatalogItem {
+  id             String        @id @default(uuid())
+  organizationId String        @map("organization_id")
+  type           QuoteItemType
+  label          String
+  unitPriceCents Int           @map("unit_price_cents")
+  vatRateBp      Int           @map("vat_rate_bp")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, label])
+  @@map("service_catalog_items")
 }
 
 // Accès portail client sans compte. Seul le hash SHA-256 du token est stocké.

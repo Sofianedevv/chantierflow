@@ -4,6 +4,13 @@ import { z } from 'zod';
 const basisPointsSchema = z.int().min(0).max(10_000);
 const centsSchema = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
 
+/** Taux de TVA du bâtiment : 20 % normal, 10 % rénovation, 5,5 % rénovation énergétique, 0 % autoliquidation / franchise en base. */
+export const VAT_RATES_BP = [2000, 1000, 550, 0] as const;
+// refine plutôt que z.literal([...]) : le type reste number, comme les taux relus en base.
+const vatRateBpSchema = z.int().refine((v) => (VAT_RATES_BP as readonly number[]).includes(v), {
+  error: 'Taux de TVA non pris en charge (20 %, 10 %, 5,5 % ou 0 %)',
+});
+
 export const quoteItemTypeSchema = z.enum(['LABOR', 'MATERIAL']);
 export type QuoteItemType = z.infer<typeof quoteItemTypeSchema>;
 
@@ -13,7 +20,7 @@ export const quoteItemInputSchema = z.object({
   /** Quantité en millièmes (2500 = 2,5 m²) pour rester en entiers. */
   quantityMilli: z.int().min(1).max(1_000_000_000),
   unitPriceCents: centsSchema,
-  vatRateBp: basisPointsSchema,
+  vatRateBp: vatRateBpSchema,
   discountBp: basisPointsSchema.default(0),
 });
 export type QuoteItemInput = z.input<typeof quoteItemInputSchema>;

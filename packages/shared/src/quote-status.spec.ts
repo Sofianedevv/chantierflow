@@ -21,6 +21,11 @@ describe('transitionQuote', () => {
     ['SIGNED', 'INVOICED', noDeposit],
     ['DEPOSIT_PAID', 'INVOICED', withDeposit],
     ['INVOICED', 'PAID', withDeposit],
+    ['SENT', 'DECLINED', withDeposit],
+    ['SENT', 'CANCELLED', withDeposit],
+    ['SIGNED', 'CANCELLED', withDeposit],
+    ['DEPOSIT_PAID', 'CANCELLED', withDeposit],
+    ['IN_PROGRESS', 'CANCELLED', noDeposit],
   ])('autorise %s -> %s', (from, to, ctx) => {
     expect(transitionQuote(from, to, ctx)).toBe(to);
   });
@@ -57,6 +62,11 @@ describe('transitionQuote', () => {
     'DEPOSIT_PAID>INVOICED',
     'IN_PROGRESS>INVOICED',
     'INVOICED>PAID',
+    'SENT>DECLINED',
+    'SENT>CANCELLED',
+    'SIGNED>CANCELLED',
+    'DEPOSIT_PAID>CANCELLED',
+    'IN_PROGRESS>CANCELLED',
   ]);
   const pairs = quoteStatusSchema.options.flatMap((from) => quoteStatusSchema.options.map((to) => [from, to] as const));
 

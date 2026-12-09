@@ -6,6 +6,7 @@ import { App } from 'supertest/types.js';
 import type { AuthUser } from '@chantierflow/shared';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { MailService } from '../src/common/mail/mail.service.js';
 import type { CommercialDocumentSnapshot } from '../src/common/pdf/commercial-document.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -33,8 +34,10 @@ describe('Devis, conversion en facture et PDF (e2e)', () => {
   const run = randomUUID().slice(0, 8);
   const password = 'motdepasse-e2e';
 
+  const mail = { send: vi.fn<MailService['send']>() };
+
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(MailService).useValue(mail).compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
     await app.init();
@@ -252,6 +255,146 @@ describe('Devis, conversion en facture et PDF (e2e)', () => {
     // Le paiement reste possible : seuls status / paid_at / due_at évoluent.
     const paid = await prisma.invoice.update({ where: { id }, data: { status: 'PAID', paidAt: new Date() } });
     expect(paid).toMatchObject({ status: 'PAID', totalTtcCents: stored.totalTtcCents });
+  });
+
+  it('calcule côté serveur la TVA 5,5 % et 0 %, et refuse un taux hors barème', async () => {
+    const { agent, clientId } = await setupOrg('tva');
+    const items = [
+      { type: 'MATERIAL', label: 'Isolant', quantityMilli: 3000, unitPriceCents: 33_333, vatRateBp: 550 },
+      { type: 'LABOR', label: 'Sous-traitance autoliquidée', quantityMilli: 1000, unitPriceCents: 50_000, vatRateBp: 0 },
+    ];
+    const quote = await createQuote(agent, clientId, { items });
+    expect(quote).toMatchObject({ totalHtCents: 149_999, totalVatCents: 5500, totalTtcCents: 155_499, depositCents: 46_650 });
+    await agent.post('/quotes').send({ clientId, title: 'X', items: [{ ...items[0], vatRateBp: 700 }] }).expect(400);
+  });
+
+  it('refuse, annule, duplique et supprime un devis selon son statut', async () => {
+    const { agent, clientId } = await setupOrg('lifecycle');
+    const intruder = await setupOrg('lifecycle-intrus');
+
+    // Refus : seulement depuis SENT, et définitif.
+    const declined = await createQuote(agent, clientId, { globalDiscountBp: 500 });
+    await agent.patch(`/quotes/${declined.id}/status`).send({ status: 'DECLINED' }).expect(409);
+    await advance(agent, declined.id, 'SENT', 'DECLINED');
+    await agent.patch(`/quotes/${declined.id}/status`).send({ status: 'SIGNED' }).expect(409);
+    // PAID ne s'obtient que par l'encaissement de la facture.
+    await agent.patch(`/quotes/${declined.id}/status`).send({ status: 'PAID' }).expect(400);
+
+    // Duplication d'un devis refusé : nouveau brouillon, mêmes lignes et montants, sans trace de cycle de vie.
+    const copy = (await agent.post(`/quotes/${declined.id}/duplicate`).expect(201)).body as Body & { id: string; items: Body[] };
+    expect(copy).toMatchObject({
+      status: 'DRAFT',
+      title: 'Rénovation salle de bain (copie)',
+      clientId,
+      globalDiscountBp: 500,
+      totalTtcCents: declined.totalTtcCents,
+      sentAt: null,
+      validUntil: null,
+    });
+    expect(copy.id).not.toBe(declined.id);
+    expect(copy.items.map((i) => i.label)).toEqual(multiVatItems.map((i) => i.label));
+    await intruder.agent.post(`/quotes/${declined.id}/duplicate`).expect(404);
+
+    // Suppression : brouillon uniquement, isolée par organisation.
+    await agent.delete(`/quotes/${declined.id}`).expect(409);
+    await intruder.agent.delete(`/quotes/${copy.id}`).expect(404);
+    await agent.delete(`/quotes/${copy.id}`).expect(204);
+    await agent.get(`/quotes/${copy.id}`).expect(404);
+
+    // Annulation : possible jusqu'au chantier en cours, plus une fois facturé (avoir).
+    const cancelled = await createQuote(agent, clientId);
+    await advance(agent, cancelled.id, 'SENT', 'SIGNED', 'DEPOSIT_PAID', 'CANCELLED');
+    expect((await agent.get(`/quotes/${cancelled.id}`).expect(200)).body).toMatchObject({ status: 'CANCELLED' });
+    const invoiced = await createQuote(agent, clientId, { depositRateBp: 0 });
+    await advance(agent, invoiced.id, 'SENT', 'SIGNED');
+    await agent.post(`/quotes/${invoiced.id}/convert-to-invoice`).expect(201);
+    await agent.patch(`/quotes/${invoiced.id}/status`).send({ status: 'CANCELLED' }).expect(409);
+  });
+
+  it('encaisse une facture : mode et date de règlement, devis payé, idempotent', async () => {
+    const { agent, clientId } = await setupOrg('payment');
+    const intruder = await setupOrg('payment-intrus');
+    const quote = await createQuote(agent, clientId, { depositRateBp: 0 });
+    await advance(agent, quote.id, 'SENT', 'SIGNED');
+    const { id, dueAt, issuedAt } = (await agent.post(`/quotes/${quote.id}/convert-to-invoice`).expect(201)).body as Body & { id: string };
+    // Échéance à 30 jours de l'émission.
+    expect(new Date(dueAt as string).getTime() - new Date(issuedAt as string).getTime()).toBe(30 * 86_400_000);
+
+    await agent.post(`/invoices/${id}/payment`).send({ method: 'STRIPE' }).expect(400);
+    await intruder.agent.post(`/invoices/${id}/payment`).send({ method: 'CASH' }).expect(404);
+
+    const paidAt = '2026-12-05T09:00:00.000Z';
+    const paid = await agent.post(`/invoices/${id}/payment`).send({ method: 'CHECK', paidAt, reference: 'Chèque 77' }).expect(200);
+    expect(paid.body).toMatchObject({ status: 'PAID', paidAt, paymentMethod: 'CHECK', paymentReference: 'Chèque 77' });
+    expect((await agent.get(`/quotes/${quote.id}`).expect(200)).body).toMatchObject({ status: 'PAID' });
+
+    // Rejouer ne réécrit pas la trace ; une facture payée ne se relance ni ne s'annule plus.
+    const replay = await agent.post(`/invoices/${id}/payment`).send({ method: 'CASH' }).expect(200);
+    expect(replay.body).toMatchObject({ paymentMethod: 'CHECK', paidAt });
+    await agent.post(`/invoices/${id}/reminders`).expect(409);
+    await agent.post(`/invoices/${id}/credit-note`).expect(409);
+  });
+
+  it('relance une facture impayée par email et trace la relance', async () => {
+    const { agent, clientId } = await setupOrg('reminder');
+    const quote = await createQuote(agent, clientId, { depositRateBp: 0 });
+    await advance(agent, quote.id, 'SENT', 'SIGNED');
+    const { id, reference } = (await agent.post(`/quotes/${quote.id}/convert-to-invoice`).expect(201)).body as Body & { id: string };
+
+    // Client sans email : rien n'est envoyé ni tracé.
+    await agent.post(`/invoices/${id}/reminders`).expect(409);
+    await prisma.client.update({ where: { id: clientId }, data: { email: 'client@reminder.e2e.test' } });
+
+    mail.send.mockResolvedValueOnce(false);
+    await agent.post(`/invoices/${id}/reminders`).expect(503);
+    mail.send.mockResolvedValueOnce(true);
+    const res = await agent.post(`/invoices/${id}/reminders`).expect(200);
+    expect(res.body).toMatchObject({ reminderCount: 1 });
+    expect((res.body as Body).lastReminderAt).toBeTruthy();
+    const sent = mail.send.mock.lastCall![0];
+    expect(sent.to).toBe('client@reminder.e2e.test');
+    expect(sent.subject).toContain(reference);
+  });
+
+  it("annule une facture par un avoir en 1 clic, sans la supprimer, puis permet de refacturer", async () => {
+    const { agent, organizationId, clientId } = await setupOrg('avoir');
+    const intruder = await setupOrg('avoir-intrus');
+    const quote = await createQuote(agent, clientId);
+    await advance(agent, quote.id, 'SENT', 'SIGNED', 'DEPOSIT_PAID');
+    const invoice = (await agent.post(`/quotes/${quote.id}/convert-to-invoice`).expect(201)).body as Body & { id: string };
+
+    await intruder.agent.post(`/invoices/${invoice.id}/credit-note`).expect(404);
+    const attempts = await Promise.all([1, 2].map(() => agent.post(`/invoices/${invoice.id}/credit-note`)));
+    expect(attempts.map((r) => r.status).sort()).toEqual([201, 409]);
+    const creditNote = attempts.find((r) => r.status === 201)!.body as Body & { id: string };
+
+    const year = new Date().getFullYear();
+    expect(creditNote).toMatchObject({
+      kind: 'CREDIT_NOTE',
+      creditedInvoiceId: invoice.id,
+      number: 1,
+      reference: `AV-${year}-0001`,
+      totalTtcCents: invoice.totalTtcCents,
+      depositPaidCents: invoice.depositPaidCents,
+      amountDueCents: invoice.amountDueCents,
+    });
+    // La facture d'origine est conservée, annulée ; elle ne s'encaisse plus.
+    expect((await agent.get(`/invoices/${invoice.id}`).expect(200)).body).toMatchObject({ status: 'CANCELLED', totalTtcCents: invoice.totalTtcCents });
+    await agent.post(`/invoices/${invoice.id}/payment`).send({ method: 'CASH' }).expect(409);
+    await agent.post(`/invoices/${creditNote.id}/credit-note`).expect(409);
+
+    // Le devis redevient facturable (acompte payé, chantier non démarré) ; la nouvelle facture prend le numéro suivant.
+    expect((await agent.get(`/quotes/${quote.id}`).expect(200)).body).toMatchObject({ status: 'DEPOSIT_PAID' });
+    const reissued = await agent.post(`/quotes/${quote.id}/convert-to-invoice`).expect(201);
+    expect(reissued.body).toMatchObject({ kind: 'INVOICE', number: 2, reference: `FAC-${year}-0002`, depositPaidCents: 19_656 });
+    expect(await prisma.invoice.count({ where: { quoteId: quote.id } })).toBe(3);
+    expect(await prisma.organization.findUniqueOrThrow({ where: { id: organizationId } })).toMatchObject({ invoiceSequence: 2, creditNoteSequence: 1 });
+
+    // Le type et le lien de l'avoir sont figés comme le reste du contenu émis.
+    await expect(prisma.invoice.update({ where: { id: creditNote.id }, data: { kind: 'INVOICE', creditedInvoiceId: null } })).rejects.toThrow();
+
+    const pdf = await agent.get(`/invoices/${creditNote.id}/pdf`).buffer(true).parse(binary).expect(200);
+    expect(pdf.get('Content-Disposition')).toBe(`inline; filename="AV-${year}-0001.pdf"`);
   });
 
   it('génère les PDF du devis et de la facture, isolés par organisation', async () => {

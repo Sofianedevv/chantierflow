@@ -18,6 +18,9 @@ describe('schémas devis', () => {
     expect(createQuoteSchema.parse({ clientId, title: 'T', items: [item], totalTtcCents: 1 })).not.toHaveProperty('totalTtcCents');
     expect(changeQuoteStatusSchema.safeParse({ status: 'INVOICED' }).success).toBe(false);
     expect(changeQuoteStatusSchema.safeParse({ status: 'DEPOSIT_PAID' }).success).toBe(false);
+    // PAID passe par l'encaissement de la facture.
+    expect(changeQuoteStatusSchema.safeParse({ status: 'PAID' }).success).toBe(false);
+    expect(changeQuoteStatusSchema.parse({ status: 'DECLINED' })).toEqual({ status: 'DECLINED' });
   });
 
   it("valide l'encaissement manuel de l'acompte", () => {
@@ -33,5 +36,6 @@ describe('schémas devis', () => {
   it('formate le numéro de facture', () => {
     expect(formatInvoiceNumber(1, new Date('2026-03-01'))).toBe('FAC-2026-0001');
     expect(formatInvoiceNumber(12345, new Date('2027-01-15'))).toBe('FAC-2027-12345');
+    expect(formatInvoiceNumber(3, new Date('2026-03-01'), 'CREDIT_NOTE')).toBe('AV-2026-0003');
   });
 });

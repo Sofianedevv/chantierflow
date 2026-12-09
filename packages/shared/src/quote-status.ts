@@ -8,18 +8,23 @@ export const quoteStatusSchema = z.enum([
   'IN_PROGRESS',
   'INVOICED',
   'PAID',
+  'DECLINED',
+  'CANCELLED',
 ]);
 export type QuoteStatus = z.infer<typeof quoteStatusSchema>;
 
+// Un brouillon se supprime, il ne s'annule pas ; une fois facturé, on corrige par un avoir.
 const transitions: Record<QuoteStatus, readonly QuoteStatus[]> = {
   DRAFT: ['SENT'],
-  SENT: ['SIGNED'],
+  SENT: ['SIGNED', 'DECLINED', 'CANCELLED'],
   // INVOICED dès la signature : un petit chantier peut être facturé sans passer par « démarré ».
-  SIGNED: ['DEPOSIT_PAID', 'IN_PROGRESS', 'INVOICED'],
-  DEPOSIT_PAID: ['IN_PROGRESS', 'INVOICED'],
-  IN_PROGRESS: ['INVOICED'],
+  SIGNED: ['DEPOSIT_PAID', 'IN_PROGRESS', 'INVOICED', 'CANCELLED'],
+  DEPOSIT_PAID: ['IN_PROGRESS', 'INVOICED', 'CANCELLED'],
+  IN_PROGRESS: ['INVOICED', 'CANCELLED'],
   INVOICED: ['PAID'],
   PAID: [],
+  DECLINED: [],
+  CANCELLED: [],
 };
 
 export class InvalidQuoteTransitionError extends Error {

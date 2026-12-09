@@ -33,6 +33,7 @@ const badge: Record<Tone, string> = {
   amber: "bg-amber-50 text-amber-900 ring-amber-300 [&>i]:bg-amber-500",
   teal: "bg-teal-50 text-teal-800 ring-teal-200 [&>i]:bg-teal-600",
   emerald: "bg-emerald-50 text-emerald-800 ring-emerald-200 [&>i]:bg-emerald-600",
+  red: "bg-red-50 text-red-800 ring-red-200 [&>i]:bg-red-600",
 };
 
 export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNode }) {

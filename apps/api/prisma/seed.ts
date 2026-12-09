@@ -4,6 +4,7 @@ import { computeQuoteTotals, transitionQuote, type QuoteItemInput, type QuoteSta
 import { DEMO_EMAIL } from '../src/auth/auth.constants.js';
 import { hashPassword } from '../src/auth/password.js';
 import { buildSnapshot, snapshotQuoteInclude } from '../src/common/pdf/commercial-document.js';
+import { createStorageOptions } from '../src/common/storage/storage.config.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
@@ -12,6 +13,15 @@ const SIRET = '84512345600017';
 const PASSWORD = process.env.SEED_PASSWORD ?? 'chantierflow';
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000);
+
+/** Écrit un visuel de démo sur le disque : une ligne Photo sans fichier donnerait une image cassée (404). */
+async function demoPhoto(storageKey: string, caption: string) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#e7e5e4"/><text x="200" y="206" font-family="sans-serif" font-size="20" fill="#57534e" text-anchor="middle">${caption}</text></svg>`;
+  const disk = createStorageOptions().disks?.files;
+  if (!disk) throw new Error('Disque de stockage "files" introuvable');
+  await disk.put(storageKey, Buffer.from(svg), { contentType: 'image/svg+xml' });
+  return { type: 'BEFORE' as const, storageKey, caption };
+}
 
 async function createQuote(
   organizationId: string,
@@ -123,8 +133,8 @@ async function main() {
       notes: 'Dépose terminée. Arrivée d’eau à reprendre en PER, prévoir 2 coudes supplémentaires.',
       photos: {
         create: [
-          { type: 'BEFORE', storageKey: `${org.id}/interventions/sdb-martin/before-1.jpg`, caption: 'Baignoire avant dépose' },
-          { type: 'BEFORE', storageKey: `${org.id}/interventions/sdb-martin/before-2.jpg`, caption: 'Faïence fissurée' },
+          await demoPhoto(`${org.id}/interventions/sdb-martin/before-1.svg`, 'Baignoire avant dépose'),
+          await demoPhoto(`${org.id}/interventions/sdb-martin/before-2.svg`, 'Faïence fissurée'),
         ],
       },
     },

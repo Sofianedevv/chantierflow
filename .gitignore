@@ -8,3 +8,4 @@ coverage
 .env.local
 apps/api/src/generated/
 next-env.d.ts
+.playwright-mcp/

@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import Stripe from 'stripe';
 import { MailService } from '../common/mail/mail.service.js';
+import { QuotesModule } from '../quotes/quotes.module.js';
 import { ClientPortalController } from './client-portal.controller.js';
 import { ClientPortalService } from './client-portal.service.js';
 
 @Module({
+  imports: [QuotesModule],
   controllers: [ClientPortalController],
   providers: [
     ClientPortalService,

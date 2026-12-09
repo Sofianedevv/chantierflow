@@ -10,11 +10,12 @@ import {
 } from '@nestjs/common';
 import { StorageDisk } from '@nestjs/storage';
 import Stripe from 'stripe';
-import { InvalidQuoteTransitionError, transitionQuote, type SignQuoteInput } from '@chantierflow/shared';
+import { InvalidQuoteTransitionError, transitionQuote, type DeclineQuoteInput, type SignQuoteInput } from '@chantierflow/shared';
 import { withPhotoUrls } from '../interventions/photo-urls.js';
 import { MailService } from '../common/mail/mail.service.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { QuotesService } from '../quotes/quotes.service.js';
 
 export const PORTAL_TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;
 const DAY_MS = 24 * 3600 * 1000;
@@ -40,7 +41,9 @@ const portalQuoteSelect = {
   signedAt: true,
   signerName: true,
   depositPaidAt: true,
-  organization: { select: { name: true } },
+  declinedAt: true,
+  declineReason: true,
+  organization: { select: { name: true, siret: true, phone: true, email: true, address: true } },
   client: { select: { name: true } },
   items: {
     select: { type: true, label: true, quantityMilli: true, unitPriceCents: true, vatRateBp: true, discountBp: true, totalHtCents: true },
@@ -67,6 +70,7 @@ export class ClientPortalService {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly disk: StorageDisk,
+    private readonly quotes: QuotesService,
     @Inject(Stripe) private readonly stripe: Stripe | null,
   ) {}
 
@@ -137,6 +141,45 @@ export class ClientPortalService {
     });
     if (!count) throw new ConflictException('Le devis a été modifié entre-temps, réessayez');
     return this.view(token);
+  }
+
+  /** Le client refuse le devis : SENT -> DECLINED, puis les gérants sont prévenus par email. */
+  async decline(token: string, { reason }: DeclineQuoteInput) {
+    const { quoteId, organizationId } = await this.resolve(token);
+    const quote = await this.prisma.quote.findUniqueOrThrow({ where: { id: quoteId }, include: { client: { select: { name: true } } } });
+    try {
+      transitionQuote(quote.status, 'DECLINED', quote);
+    } catch (e) {
+      if (e instanceof InvalidQuoteTransitionError) throw new ConflictException('Ce devis ne peut plus être refusé');
+      throw e;
+    }
+    const { count } = await this.prisma.quote.updateMany({
+      where: { id: quoteId, status: quote.status },
+      data: { status: 'DECLINED', declinedAt: new Date(), declineReason: reason || null },
+    });
+    if (!count) throw new ConflictException('Le devis a été modifié entre-temps, réessayez');
+
+    const owners = await this.prisma.user.findMany({ where: { organizationId, role: 'OWNER' }, select: { email: true } });
+    await Promise.all(
+      owners.map(({ email }) =>
+        this.mail.send({
+          to: email,
+          subject: `Devis refusé : « ${quote.title} »`,
+          text: [
+            `${quote.client.name} a refusé le devis « ${quote.title} » depuis le portail client.`,
+            reason ? `Motif : ${reason}` : 'Aucun motif indiqué.',
+            '',
+            `${process.env.WEB_URL ?? 'http://localhost:3000'}/dashboard/quotes/${quoteId}`,
+          ].join('\n'),
+        }),
+      ),
+    );
+    return this.view(token);
+  }
+
+  async pdf(token: string) {
+    const { quoteId, organizationId } = await this.resolve(token);
+    return this.quotes.pdf(organizationId, quoteId);
   }
 
   /** Session Stripe Checkout pour exactement l'acompte du devis signé. */

@@ -74,6 +74,10 @@ model Organization {
   id                 String   @id @default(uuid())
   name               String
   siret              String?  @unique
+  // Coordonnées affichées au client sur le portail.
+  phone              String?
+  email              String?
+  address            String?
   // Dernier numéro de facture attribué ; incrémenté dans la transaction qui crée la facture (pas de trou).
   invoiceSequence    Int      @default(0) @map("invoice_sequence")
   // Série distincte pour les avoirs (AV-…), même principe.
@@ -156,6 +160,9 @@ model Quote {
   // Signature électronique simple depuis le portail client (horodatage : signedAt).
   signerName       String?        @map("signer_name")
   signerIp         String?        @map("signer_ip")
+  // Refus (portail client ou artisan) ; le motif n'est saisi que par le client.
+  declinedAt       DateTime?      @map("declined_at")
+  declineReason    String?        @map("decline_reason")
   createdAt        DateTime       @default(now()) @map("created_at")
   updatedAt        DateTime       @updatedAt @map("updated_at")
 

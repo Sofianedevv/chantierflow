@@ -29,9 +29,10 @@ export const quoteStatusLabels: Record<QuoteStatus, string> = {
   CANCELLED: 'Annulé',
 };
 
-const statusTimestamps: Partial<Record<QuoteStatus, 'sentAt' | 'signedAt'>> = {
+const statusTimestamps: Partial<Record<QuoteStatus, 'sentAt' | 'signedAt' | 'declinedAt'>> = {
   SENT: 'sentAt',
   SIGNED: 'signedAt',
+  DECLINED: 'declinedAt',
 };
 
 const asConflict = (e: unknown): never => {

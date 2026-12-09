@@ -51,6 +51,10 @@ export const signQuoteSchema = z.object({
 });
 export type SignQuoteInput = z.infer<typeof signQuoteSchema>;
 
+/** Refus du devis depuis le portail client, motif facultatif. */
+export const declineQuoteSchema = z.object({ reason: z.string().trim().max(1000).optional() });
+export type DeclineQuoteInput = z.infer<typeof declineQuoteSchema>;
+
 /** Mode de règlement de l'acompte ; STRIPE est réservé au webhook. */
 export const depositMethodSchema = z.enum(['STRIPE', 'TRANSFER', 'CHECK', 'CASH']);
 export type DepositMethod = z.infer<typeof depositMethodSchema>;

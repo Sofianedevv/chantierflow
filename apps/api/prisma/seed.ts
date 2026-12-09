@@ -3,6 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { computeQuoteTotals, transitionQuote, type QuoteItemInput, type QuoteStatus } from '@chantierflow/shared';
 import { DEMO_EMAIL } from '../src/auth/auth.constants.js';
 import { hashPassword } from '../src/auth/password.js';
+import { buildSnapshot, snapshotQuoteInclude } from '../src/common/pdf/commercial-document.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
@@ -149,6 +150,7 @@ async function main() {
       totalTtcCents: paid.totalTtcCents,
       depositPaidCents: 0,
       amountDueCents: paid.totalTtcCents,
+      snapshot: buildSnapshot(await prisma.quote.findUniqueOrThrow({ where: { id: paid.id }, include: snapshotQuoteInclude })),
       issuedAt: days(-8),
       dueAt: days(22),
       paidAt: days(-2),

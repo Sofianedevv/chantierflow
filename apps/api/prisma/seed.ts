@@ -1,19 +1,14 @@
 import 'dotenv/config';
-import { randomBytes, scryptSync } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { computeQuoteTotals, transitionQuote, type QuoteItemInput, type QuoteStatus } from '@chantierflow/shared';
+import { DEMO_EMAIL } from '../src/auth/auth.constants.js';
+import { hashPassword } from '../src/auth/password.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 const SIRET = '84512345600017';
 const PASSWORD = process.env.SEED_PASSWORD ?? 'chantierflow';
-
-// shortcut: format "scrypt$sel$hash" provisoire, à aligner sur le module d'auth quand il existera.
-function hashPassword(password: string): string {
-  const salt = randomBytes(16);
-  return `scrypt$${salt.toString('base64')}$${scryptSync(password, salt, 64).toString('base64')}`;
-}
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000);
 
@@ -74,8 +69,8 @@ async function main() {
       siret: SIRET,
       users: {
         create: [
-          { email: 'marc.durand@durand-plomberie.fr', name: 'Marc Durand', role: 'OWNER', passwordHash: hashPassword(PASSWORD) },
-          { email: 'lucas.petit@durand-plomberie.fr', name: 'Lucas Petit', role: 'COLLABORATOR', passwordHash: hashPassword(PASSWORD) },
+          { email: DEMO_EMAIL, name: 'Marc Durand', role: 'OWNER', passwordHash: await hashPassword(PASSWORD) },
+          { email: 'lucas.petit@durand-plomberie.fr', name: 'Lucas Petit', role: 'COLLABORATOR', passwordHash: await hashPassword(PASSWORD) },
         ],
       },
     },

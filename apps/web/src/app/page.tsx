@@ -1,33 +1,185 @@
-import { LoginForm } from "@/components/LoginForm";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight, Calculator, Camera, CreditCard, FilePen, FileText, HardHat, Lock, Play, Receipt, Send, Signature, Smartphone, Users, Wallet } from "lucide-react";
+import { DemoButton } from "@/components/DemoButton";
+import { HeroPreview } from "@/components/HeroPreview";
 import { Logo } from "@/components/Logo";
+import { quoteStatusLabels } from "@/lib/labels";
 
-const steps = ["Devis chiffré en quelques minutes, TVA et acompte calculés", "Signature électronique et acompte payé en ligne par le client", "Photos avant/après et statut du chantier depuis le téléphone"];
+export const metadata: Metadata = {
+  title: "ChantierFlow · Devis, suivi de chantier et facturation pour artisans",
+  description: "Devis signés en 2 minutes, chantiers suivis depuis le terrain, acompte encaissé via Stripe.",
+};
+
+const nav = [
+  { href: "#fonctionnalites", label: "Fonctionnalités" },
+  { href: "#portail", label: "Portail Client" },
+  { href: "#demo", label: "Démo" },
+];
+
+const flow = [
+  { status: "DRAFT", icon: FilePen, text: "Lignes, remises et TVA calculées au centime" },
+  { status: "SENT", icon: Send, text: "Lien sécurisé envoyé au client par email" },
+  { status: "SIGNED", icon: Signature, text: "Signature en ligne, acompte Stripe proposé" },
+  { status: "IN_PROGRESS", icon: HardHat, text: "Interventions, notes et photos depuis le terrain" },
+  { status: "INVOICED", icon: Receipt, text: "Facture générée depuis le devis, en PDF" },
+  { status: "PAID", icon: Wallet, text: "Solde encaissé, chantier clôturé" },
+] as const;
+
+const stack = ["Next.js 16", "NestJS 12", "Prisma 7", "PostgreSQL", "Stripe", "Zod", "Tailwind CSS 4"];
+
+function Kicker({ icon: Icon, amber = false }: { icon: typeof Lock; amber?: boolean }) {
+  return (
+    <span className={`grid size-10 place-items-center rounded-xl ${amber ? "bg-amber-50 text-amber-600" : "bg-brand-50 text-brand-600"}`}>
+      <Icon className="size-5" />
+    </span>
+  );
+}
 
 export default function Home() {
   return (
-    <div className="grid flex-1 lg:grid-cols-2">
-      <section className="hidden flex-col justify-between bg-slate-900 p-12 text-slate-300 lg:flex">
-        <Logo inverted />
-        <div className="max-w-md">
-          <h1 className="text-4xl font-semibold text-white">Du devis à l&apos;encaissement, sans paperasse</h1>
-          <ol className="mt-8 flex flex-col gap-4">
-            {steps.map((s, i) => (
-              <li key={s} className="flex gap-3">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 text-sm font-semibold text-white tabular-nums">{i + 1}</span>
-                {s}
+    <div className="flex flex-1 flex-col">
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-slate-50/75 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5">
+          <Link href="/" aria-label="ChantierFlow, accueil"><Logo /></Link>
+          <nav aria-label="Sections" className="hidden gap-1 md:flex">
+            {nav.map((n) => (
+              <a key={n.href} href={n.href} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200/60 hover:text-slate-950">{n.label}</a>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <Link href="/login" className="btn btn-ghost hidden sm:inline-flex">Se connecter</Link>
+            <DemoButton>Tester la démo <span className="hidden sm:inline">(1 clic)</span></DemoButton>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1">
+        {/* Hero */}
+        <section className="mx-auto grid max-w-6xl items-center gap-16 px-5 pt-16 pb-16 sm:pb-36 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
+          <div>
+            <span className="badge bg-white text-slate-700 ring-slate-200">
+              <HardHat className="size-3.5 text-amber-600" /> Conçu pour plombiers, électriciens &amp; rénovateurs
+            </span>
+            <h1 className="mt-6 text-4xl leading-[1.05] font-extrabold sm:text-5xl lg:text-6xl">
+              Devis signés en <span className="text-brand-600 tabular-nums">2</span> minutes, chantiers suivis depuis le terrain.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg text-slate-600">
+              ChantierFlow réunit devis, signature électronique, acompte en ligne, photos de chantier et facturation. Une seule app, du bureau à la camionnette.
+            </p>
+            <div id="demo" className="mt-8 flex scroll-mt-24 flex-wrap items-start gap-3 [&_.btn]:whitespace-nowrap">
+              <div className="flex flex-col gap-2">
+                <DemoButton className="btn btn-primary btn-lg">
+                  <Play className="size-5" /> Lancer la Démo Interactive (1 clic)
+                </DemoButton>
+              </div>
+              <a href="#flux" className="btn btn-lg">Voir comment ça marche <ArrowRight className="size-5" /></a>
+            </div>
+            <p className="mt-4 text-sm text-slate-500">Compte artisan pré-rempli, aucune inscription.</p>
+          </div>
+          <HeroPreview />
+        </section>
+
+        {/* Bento */}
+        <section id="fonctionnalites" className="scroll-mt-20 border-t border-slate-200 bg-white py-24">
+          <div className="mx-auto max-w-6xl px-5">
+            <h2 className="max-w-2xl text-3xl font-extrabold sm:text-4xl">Quatre piliers, zéro paperasse</h2>
+            <p className="mt-3 max-w-2xl text-slate-600">Chaque brique est pensée pour un artisan seul ou une petite équipe, sans formation.</p>
+
+            <div className="mt-12 grid gap-4 md:grid-cols-6">
+              <article className="card flex flex-col gap-4 bg-slate-50 p-6 md:col-span-4">
+                <Kicker icon={Calculator} />
+                <div>
+                  <h3 className="text-xl font-bold">Devis &amp; facturation en 1 clic</h3>
+                  <p className="mt-1 text-slate-600">Montants en centimes, TVA 5,5 / 10 / 20 % arrondie par taux : aucun écart d&apos;arrondi entre devis, facture et PDF.</p>
+                </div>
+                <div className="mt-auto grid grid-cols-3 gap-2 text-sm tabular-nums">
+                  {[["TVA 5,5 %", "42,90 €"], ["TVA 10 %", "171,60 €"], ["TVA 20 %", "84,00 €"]].map(([k, v]) => (
+                    <div key={k} className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                      <p className="text-xs text-slate-500">{k}</p>
+                      <p className="font-semibold text-slate-950">{v}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="flex items-center gap-2 text-sm font-medium text-slate-700"><FileText className="size-4 text-brand-600" /> PDF généré côté serveur, figé à l&apos;envoi</p>
+              </article>
+
+              <article id="portail" className="card flex scroll-mt-24 flex-col gap-4 p-6 md:col-span-2">
+                <Kicker icon={Lock} />
+                <div>
+                  <h3 className="text-xl font-bold">Portail client sans mot de passe</h3>
+                  <p className="mt-1 text-slate-600">Un lien signé et limité dans le temps : le client consulte, signe en ligne et règle.</p>
+                </div>
+                <div className="mt-auto rounded-lg border border-dashed border-slate-300 p-3">
+                  <p className="text-xs text-slate-500">Signé par</p>
+                  <p className="font-[cursive] text-2xl text-slate-900">C. Garnier</p>
+                </div>
+              </article>
+
+              <article className="card flex flex-col gap-4 p-6 md:col-span-2">
+                <Kicker icon={Smartphone} amber />
+                <div>
+                  <h3 className="text-xl font-bold">Suivi terrain mobile-first</h3>
+                  <p className="mt-1 text-slate-600">Photos avant/après compressées sur le téléphone, notes d&apos;intervention, boutons à portée de pouce.</p>
+                </div>
+                <ul className="mt-auto flex flex-col gap-2 text-sm">
+                  <li className="flex items-center gap-2"><Camera className="size-4 text-amber-600" /> Photos horodatées par chantier</li>
+                  <li className="flex items-center gap-2"><Users className="size-4 text-amber-600" /> Apprenti et collaborateur : accès restreint</li>
+                </ul>
+              </article>
+
+              <article className="card flex flex-col gap-4 bg-slate-950 p-6 text-slate-300 md:col-span-4">
+                <span className="grid size-10 place-items-center rounded-xl bg-white/10 text-white"><CreditCard className="size-5" /></span>
+                <div>
+                  <h3 className="text-xl font-bold text-white">Acompte Stripe instantané</h3>
+                  <p className="mt-1">Dès la signature, le client paie 30 % par carte. Le webhook idempotent passe le devis en « Acompte payé » sans double encaissement.</p>
+                </div>
+                <div className="mt-auto flex flex-wrap items-center gap-3 tabular-nums">
+                  <span className="rounded-lg bg-white/10 px-3 py-2 text-sm">Total TTC <span className="font-semibold text-white">2 391,60 €</span></span>
+                  <ArrowRight className="size-4" />
+                  <span className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white">Acompte 30 % · 717,48 €</span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* Flux métier */}
+        <section id="flux" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
+          <h2 className="text-3xl font-extrabold sm:text-4xl">Un cycle strict, du brouillon au paiement</h2>
+          <p className="mt-3 max-w-2xl text-slate-600">Chaque devis suit les mêmes étapes, dans le même ordre : impossible de facturer un devis non signé.</p>
+          <ol className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-6 lg:gap-0">
+            {flow.map(({ status, icon: Icon, text }, i) => (
+              <li key={status} className="relative flex gap-4 lg:flex-col lg:pr-4">
+                {/* Trait de liaison entre les étapes, sur la frise horizontale */}
+                {i < flow.length - 1 && <span aria-hidden className="absolute top-5 left-12 hidden h-px w-[calc(100%-3rem)] bg-slate-300 lg:block" />}
+                <span className={`relative grid size-10 shrink-0 place-items-center rounded-full border ${status === "IN_PROGRESS" ? "border-amber-200 bg-amber-50 text-amber-600" : status === "PAID" ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-brand-600"}`}>
+                  <Icon className="size-5" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-slate-500 tabular-nums">Étape {i + 1}</p>
+                  <h3 className="font-bold">{quoteStatusLabels[status]}</h3>
+                  <p className="mt-1 text-sm text-slate-600">{text}</p>
+                </div>
               </li>
             ))}
           </ol>
-        </div>
-        <p className="text-sm text-slate-400">Pour les artisans du bâtiment et leurs équipes</p>
-      </section>
-      <main className="mx-auto flex w-full max-w-sm flex-col justify-center gap-8 px-5 py-12">
-        <div className="lg:hidden">
-          <Logo />
-          <h1 className="mt-6 text-2xl font-semibold">Du devis à l&apos;encaissement, sans paperasse</h1>
-        </div>
-        <LoginForm />
+        </section>
       </main>
+
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:justify-between">
+          <div>
+            <Logo />
+            <p className="mt-2 max-w-md text-sm text-slate-600">Projet portfolio technique : monorepo TypeScript strict, contrats Zod partagés entre le front et l&apos;API.</p>
+          </div>
+          <ul aria-label="Stack technique" className="flex flex-wrap gap-2">
+            {stack.map((s) => (
+              <li key={s} className="badge bg-slate-50 text-slate-700 ring-slate-200">{s}</li>
+            ))}
+          </ul>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { AuthUser, ClientType, DepositMethod, InvoiceKind, QuoteItemType, QuoteStatus } from "@chantierflow/shared";
+import type { AuthUser, ClientType, DepositMethod, EInvoiceStatus, InvoiceKind, QuoteItemType, QuoteStatus } from "@chantierflow/shared";
 
 export type Client = { id: string; name: string; type?: ClientType; siret?: string | null; email?: string | null; phone?: string | null; address?: string | null };
 export type QuoteItem = { type: QuoteItemType; label: string; quantityMilli: number; unitPriceCents: number; vatRateBp: number; discountBp: number; totalHtCents?: number };
@@ -37,6 +37,8 @@ export type Invoice = {
   paymentReference: string | null;
   reminderCount: number;
   lastReminderAt: string | null;
+  eInvoiceStatus: EInvoiceStatus;
+  eInvoiceFlowId: string | null;
   quote: { title: string; client: Pick<Client, "id" | "name"> };
 };
 export type Organization = {

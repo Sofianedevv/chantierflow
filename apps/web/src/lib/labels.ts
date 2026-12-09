@@ -31,6 +31,13 @@ export const interventionStatusTones: Record<InterventionStatus, Tone> = { SCHED
 export const depositMethodLabels: Record<DepositMethod, string> = { STRIPE: "Paiement en ligne", TRANSFER: "Virement", CHECK: "Chèque", CASH: "Espèces" };
 export const invoiceStatusLabels: Record<Invoice["status"], string> = { UNPAID: "À encaisser", PAID: "Payée", CANCELLED: "Annulée (avoir)" };
 export const invoiceStatusTones: Record<Invoice["status"], Tone> = { UNPAID: "amber", PAID: "emerald", CANCELLED: "slate" };
+/** Dépôt sur la Plateforme Agréée : B2B seulement, une facture à un particulier reste hors dépôt. */
+export const eInvoiceStatusLabels: Record<Invoice["eInvoiceStatus"], string> = {
+  NOT_APPLICABLE: "B2C · hors dépôt PA",
+  READY: "B2B · à transmettre",
+  SUBMITTED: "B2B · transmise à la PA",
+  ACCEPTED: "B2B · acceptée par la PA",
+};
 export const clientTypeLabels: Record<ClientType, string> = { INDIVIDUAL: "Particulier", COMPANY: "Professionnel" };
 
 /** Facture à encaisser dont l'échéance (jour inclus) est passée. */

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ClientType } from './client.js';
 import { quoteItemInputSchema } from './quote-pricing.js';
 import { quoteStatusSchema } from './quote-status.js';
 
@@ -39,6 +40,15 @@ export type ChangeQuoteStatusInput = z.infer<typeof changeQuoteStatusSchema>;
 
 export const invoiceKindSchema = z.enum(['INVOICE', 'CREDIT_NOTE']);
 export type InvoiceKind = z.infer<typeof invoiceKindSchema>;
+
+/**
+ * Facturation électronique (réforme 2026-2027) : une facture B2B (client COMPANY) est READY à son émission,
+ * puis SUBMITTED / ACCEPTED par la Plateforme Agréée ; une facture B2C reste NOT_APPLICABLE.
+ */
+export const eInvoiceStatusSchema = z.enum(['NOT_APPLICABLE', 'READY', 'SUBMITTED', 'ACCEPTED']);
+export type EInvoiceStatus = z.infer<typeof eInvoiceStatusSchema>;
+/** Cadre de l'opération déduit du type de client : B2B (professionnel) ou B2C (particulier). */
+export const eInvoiceOperation = (clientType: ClientType) => (clientType === 'COMPANY' ? 'B2B' : 'B2C');
 
 /** Numéro affiché : FAC-… (facture) ou AV-… (avoir, série distincte) - <année d'émission>-<séquence sur 4 chiffres>. */
 export const formatInvoiceNumber = (number: number, issuedAt: Date, kind: InvoiceKind = 'INVOICE'): string =>

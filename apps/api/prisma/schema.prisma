@@ -65,35 +65,44 @@ enum ClientType {
   COMPANY
 }
 
+// Transmission e-invoicing (réforme 2026-2027) ; doit rester aligné sur eInvoiceStatusSchema (@chantierflow/shared).
+// NOT_APPLICABLE : client particulier (B2C, e-reporting hors dépôt) ; READY : B2B à déposer sur la Plateforme Agréée.
+enum EInvoiceStatus {
+  NOT_APPLICABLE
+  READY
+  SUBMITTED
+  ACCEPTED
+}
+
 enum PhotoType {
   BEFORE
   AFTER
 }
 
 model Organization {
-  id                 String   @id @default(uuid())
-  name               String
-  siret              String?  @unique
+  id                    String    @id @default(uuid())
+  name                  String
+  siret                 String?   @unique
   // Coordonnées affichées au client sur le portail.
-  phone              String?
-  email              String?
-  address            String?
+  phone                 String?
+  email                 String?
+  address               String?
   // Mentions légales des devis et factures (copiées dans le snapshot à l'émission).
-  legalForm             String?  @map("legal_form")
-  vatNumber             String?  @map("vat_number")
+  legalForm             String?   @map("legal_form")
+  vatNumber             String?   @map("vat_number")
   // Franchise en base de TVA : « TVA non applicable, art. 293 B du CGI » sur les documents sans TVA.
-  vatExempt             Boolean  @default(false) @map("vat_exempt")
-  decennialInsurer      String?  @map("decennial_insurer")
-  decennialPolicyNumber String?  @map("decennial_policy_number")
-  decennialCoverageZone String?  @map("decennial_coverage_zone")
+  vatExempt             Boolean   @default(false) @map("vat_exempt")
+  decennialInsurer      String?   @map("decennial_insurer")
+  decennialPolicyNumber String?   @map("decennial_policy_number")
+  decennialCoverageZone String?   @map("decennial_coverage_zone")
   // Dernier numéro de facture attribué ; incrémenté dans la transaction qui crée la facture (pas de trou).
-  invoiceSequence    Int      @default(0) @map("invoice_sequence")
+  invoiceSequence       Int       @default(0) @map("invoice_sequence")
   // Série distincte pour les avoirs (AV-…), même principe.
-  creditNoteSequence Int      @default(0) @map("credit_note_sequence")
+  creditNoteSequence    Int       @default(0) @map("credit_note_sequence")
   // Non null : organisation de démo créée par POST /auth/demo, purgée avec ses fichiers après cette date.
-  demoExpiresAt      DateTime? @map("demo_expires_at")
-  createdAt          DateTime @default(now()) @map("created_at")
-  updatedAt          DateTime @updatedAt @map("updated_at")
+  demoExpiresAt         DateTime? @map("demo_expires_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
 
   users         User[]
   clients       Client[]
@@ -211,33 +220,37 @@ model QuoteItem {
 }
 
 model Invoice {
-  id                String         @id @default(uuid())
-  organizationId    String         @map("organization_id")
-  quoteId           String         @map("quote_id")
-  kind              InvoiceKind    @default(INVOICE)
+  id                  String         @id @default(uuid())
+  organizationId      String         @map("organization_id")
+  quoteId             String         @map("quote_id")
+  kind                InvoiceKind    @default(INVOICE)
   // Avoir : facture qu'il annule (un seul avoir par facture).
-  creditedInvoiceId String?        @map("credited_invoice_id")
-  number            Int
-  status            InvoiceStatus  @default(UNPAID)
+  creditedInvoiceId   String?        @map("credited_invoice_id")
+  number              Int
+  status              InvoiceStatus  @default(UNPAID)
   // Montants figés à l'émission : ne jamais les recalculer depuis le devis.
-  totalHtCents      Int            @map("total_ht_cents")
-  totalVatCents     Int            @map("total_vat_cents")
-  totalTtcCents     Int            @map("total_ttc_cents")
-  depositPaidCents  Int            @default(0) @map("deposit_paid_cents")
-  amountDueCents    Int            @map("amount_due_cents")
+  totalHtCents        Int            @map("total_ht_cents")
+  totalVatCents       Int            @map("total_vat_cents")
+  totalTtcCents       Int            @map("total_ttc_cents")
+  depositPaidCents    Int            @default(0) @map("deposit_paid_cents")
+  amountDueCents      Int            @map("amount_due_cents")
   // Copie figée entreprise / client / lignes / ventilation TVA (InvoiceSnapshot). Un trigger SQL
   // interdit toute modification des champs d'émission : seuls status, paid_at et due_at évoluent.
-  snapshot          Json
-  issuedAt          DateTime       @default(now()) @map("issued_at")
-  dueAt             DateTime?      @map("due_at")
-  paidAt            DateTime?      @map("paid_at")
-  paymentMethod     DepositMethod? @map("payment_method")
-  paymentReference  String?        @map("payment_reference")
+  snapshot            Json
+  issuedAt            DateTime       @default(now()) @map("issued_at")
+  dueAt               DateTime?      @map("due_at")
+  paidAt              DateTime?      @map("paid_at")
+  paymentMethod       DepositMethod? @map("payment_method")
+  paymentReference    String?        @map("payment_reference")
   // Trace des relances envoyées au client.
-  reminderCount     Int            @default(0) @map("reminder_count")
-  lastReminderAt    DateTime?      @map("last_reminder_at")
-  createdAt         DateTime       @default(now()) @map("created_at")
-  updatedAt         DateTime       @updatedAt @map("updated_at")
+  reminderCount       Int            @default(0) @map("reminder_count")
+  lastReminderAt      DateTime?      @map("last_reminder_at")
+  eInvoiceStatus      EInvoiceStatus @default(NOT_APPLICABLE) @map("e_invoice_status")
+  // Identifiant de flux renvoyé par la Plateforme Agréée au dépôt.
+  eInvoiceFlowId      String?        @map("e_invoice_flow_id")
+  eInvoiceSubmittedAt DateTime?      @map("e_invoice_submitted_at")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
 
   organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   quote           Quote        @relation(fields: [quoteId, organizationId], references: [id, organizationId], onDelete: NoAction)

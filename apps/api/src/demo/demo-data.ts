@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import type { StorageDisk } from '@nestjs/storage';
 import { computeQuoteTotals, transitionQuote, type QuoteItemInput, type QuoteStatus } from '@chantierflow/shared';
 import { hashPassword } from '../auth/password.js';
@@ -9,6 +9,16 @@ import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 export const DEMO_EMAIL = 'marc.durand@durand-plomberie.fr';
 export const DEMO_SIRET = '84512345600017';
 export const DEMO_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Clé de Luhn, que respecte tout SIREN attribué par l'INSEE. */
+export const luhnValid = (digits: string) =>
+  [...digits].reverse().reduce((sum, d, i) => sum + (i % 2 ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][+d] : +d), 0) % 10 === 0;
+
+/** SIRET unique d'une démo visiteur, avec un SIREN volontairement hors clé de Luhn : il ne peut appartenir à aucune entreprise réelle. */
+export function demoSiret(): string {
+  const siret = Array.from({ length: 14 }, () => randomInt(10)).join('');
+  return luhnValid(siret.slice(0, 9)) ? demoSiret() : siret;
+}
 
 const days = (n: number) => new Date(Date.now() + n * 86_400_000);
 
@@ -85,6 +95,7 @@ async function createInvoice(
   data: { issuedAt: Date; dueAt: Date; paidAt?: Date; reminderCount?: number; lastReminderAt?: Date },
 ) {
   const { invoiceSequence } = await prisma.organization.update({ where: { id: organizationId }, data: { invoiceSequence: { increment: 1 } } });
+  const snapshot = buildSnapshot(await prisma.quote.findUniqueOrThrow({ where: { id: quote.id }, include: snapshotQuoteInclude }));
   return prisma.invoice.create({
     data: {
       organizationId,
@@ -97,7 +108,8 @@ async function createInvoice(
       totalTtcCents: quote.totalTtcCents,
       depositPaidCents: 0,
       amountDueCents: quote.totalTtcCents,
-      snapshot: buildSnapshot(await prisma.quote.findUniqueOrThrow({ where: { id: quote.id }, include: snapshotQuoteInclude })),
+      snapshot,
+      eInvoiceStatus: snapshot.client.type === 'COMPANY' ? 'READY' : 'NOT_APPLICABLE',
       ...data,
     },
   });
@@ -105,7 +117,7 @@ async function createInvoice(
 
 /**
  * Crée une organisation d'artisan complète (équipe, clients, catalogue, devis à chaque statut, chantier photographié, factures).
- * Avec `demoExpiresAt` : copie jetable d'un visiteur (emails uniques, sans SIRET car il est unique, mot de passe aléatoire).
+ * Avec `demoExpiresAt` : copie jetable d'un visiteur (emails uniques, SIRET fictif unique, mot de passe aléatoire).
  * Sans : organisation de référence du seed, connectable avec `password`. Renvoie l'email du OWNER.
  */
 export async function seedDemoOrganization(prisma: PrismaClient, disk: StorageDisk, { demoExpiresAt, password }: { demoExpiresAt?: Date; password?: string } = {}) {
@@ -116,7 +128,7 @@ export async function seedDemoOrganization(prisma: PrismaClient, disk: StorageDi
   const org = await prisma.organization.create({
     data: {
       name: 'Durand Plomberie & Rénovation',
-      siret: demoExpiresAt ? null : DEMO_SIRET,
+      siret: demoExpiresAt ? demoSiret() : DEMO_SIRET,
       demoExpiresAt,
       phone: '04 72 00 12 34',
       email: 'contact@durand-plomberie.fr',

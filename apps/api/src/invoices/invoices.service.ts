@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import {
+  eInvoiceOperation,
   formatInvoiceNumber,
   InvalidQuoteTransitionError,
   transitionQuote,
@@ -12,6 +13,8 @@ import { buildSnapshot, snapshotQuoteInclude, type CommercialDocumentSnapshot } 
 import { eur, renderCommercialPdf } from '../common/pdf/commercial-document.pdf.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
+import { EInvoicingPlatformAdapter } from './e-invoicing-platform.adapter.js';
+import { buildFacturXml, FACTURX_FILENAME, facturXmp } from './factur-x.js';
 
 const quoteSelect = { select: { id: true, title: true, client: { select: { id: true, name: true } } } };
 const PAYMENT_TERM_DAYS = 30;
@@ -29,6 +32,7 @@ export class InvoicesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    private readonly platform: EInvoicingPlatformAdapter,
   ) {}
 
   async list(organizationId: string) {
@@ -150,6 +154,8 @@ export class InvoicesService {
             amountDueCents: invoice.amountDueCents,
             snapshot: invoice.snapshot as Prisma.InputJsonValue,
             issuedAt,
+            // Un avoir B2B se dépose sur la PA comme la facture qu'il annule.
+            eInvoiceStatus: invoice.eInvoiceStatus === 'NOT_APPLICABLE' ? 'NOT_APPLICABLE' : 'READY',
           },
           omit: { snapshot: true },
         });
@@ -175,6 +181,10 @@ export class InvoicesService {
         } catch (e) {
           if (e instanceof InvalidQuoteTransitionError) throw new ConflictException(e.message);
           throw e;
+        }
+        // Facture B2B déposée sur la Plateforme Agréée : le SIREN du vendeur y est obligatoire (BR-FR-10) et le snapshot est figé.
+        if (eInvoiceOperation(quote.client.type) === 'B2B' && !quote.organization.siret) {
+          throw new ConflictException("Renseignez le SIRET de votre entreprise dans les paramètres avant de facturer un professionnel (obligatoire en facturation électronique)");
         }
         // Verrouille le devis sur son statut lu : une conversion concurrente n'avance plus rien.
         const { count } = await tx.quote.updateMany({
@@ -207,6 +217,7 @@ export class InvoicesService {
             snapshot: snapshot,
             issuedAt,
             dueAt: new Date(issuedAt.getTime() + PAYMENT_TERM_DAYS * 86_400_000),
+            eInvoiceStatus: eInvoiceOperation(quote.client.type) === 'B2B' ? 'READY' : 'NOT_APPLICABLE',
           },
           omit: { snapshot: true },
         });
@@ -218,20 +229,36 @@ export class InvoicesService {
     }
   }
 
-  async pdf(organizationId: string, id: string) {
+  /** Facture, référence affichée et XML Factur-X (CII EN 16931) construits depuis le snapshot figé. */
+  private async loadFacturX(organizationId: string, id: string) {
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, organizationId },
       include: { creditedInvoice: { select: { number: true, issuedAt: true } } },
     });
     if (!invoice) throw new NotFoundException();
+    const snapshot = invoice.snapshot as unknown as CommercialDocumentSnapshot;
     const reference = formatInvoiceNumber(invoice.number, invoice.issuedAt, invoice.kind);
+    const credited = invoice.creditedInvoice;
+    const creditedReference = credited ? formatInvoiceNumber(credited.number, credited.issuedAt) : undefined;
+    const xml = buildFacturXml({ ...invoice, snapshot, reference, creditedReference });
+    return { invoice, snapshot, reference, creditedReference, xml };
+  }
+
+  async facturXml(organizationId: string, id: string) {
+    const { xml, reference } = await this.loadFacturX(organizationId, id);
+    return { xml, filename: `${reference}-${FACTURX_FILENAME}` };
+  }
+
+  /** PDF/A-3 Factur-X : le rendu lisible, avec factur-x.xml en pièce jointe (relation Alternative, profil EN 16931). */
+  async pdf(organizationId: string, id: string) {
+    const { invoice, snapshot, reference, creditedReference, xml } = await this.loadFacturX(organizationId, id);
     const credited = invoice.creditedInvoice;
     const header = credited
       ? {
           kind: 'Avoir' as const,
           status: 'Imputé',
           paymentLines: [
-            `Annule intégralement la facture ${formatInvoiceNumber(credited.number, credited.issuedAt)} du ${day(credited.issuedAt)}.`,
+            `Annule intégralement la facture ${creditedReference} du ${day(credited.issuedAt)}.`,
             `Net à déduire : ${eur(invoice.amountDueCents)}.`,
           ],
         }
@@ -244,11 +271,32 @@ export class InvoicesService {
             `Net à payer : ${eur(invoice.amountDueCents)}${invoice.dueAt ? ` avant le ${day(invoice.dueAt)}` : ''}.`,
           ],
         };
-    const buffer = await renderCommercialPdf(invoice.snapshot as unknown as CommercialDocumentSnapshot, {
-      ...header,
+    const buffer = await renderCommercialPdf(
+      snapshot,
+      { ...header, reference, date: invoice.issuedAt },
+      { name: FACTURX_FILENAME, content: xml, relationship: 'Alternative', xmp: facturXmp() },
+    );
+    return { buffer, filename: `${reference}.pdf`, invoice, snapshot, reference };
+  }
+
+  /** Dépose la facture B2B (PDF Factur-X) sur la Plateforme Agréée et trace l'identifiant de flux renvoyé. */
+  async submitToPlatform(organizationId: string, id: string) {
+    const { buffer, invoice, snapshot, reference } = await this.pdf(organizationId, id);
+    if (invoice.eInvoiceStatus === 'NOT_APPLICABLE') throw new ConflictException('Facture à un particulier (B2C) : pas de dépôt sur la Plateforme Agréée');
+    if (invoice.eInvoiceStatus !== 'READY') throw new ConflictException('Facture déjà transmise à la Plateforme Agréée');
+    const receipt = await this.platform.submit({
       reference,
-      date: invoice.issuedAt,
+      operation: 'B2B',
+      sellerSiret: snapshot.organization.siret,
+      buyerSiret: snapshot.client.siret ?? null,
+      pdf: buffer,
     });
-    return { buffer, filename: `${reference}.pdf` };
+    const { count } = await this.prisma.invoice.updateMany({
+      where: { id, organizationId, eInvoiceStatus: 'READY' },
+      data: { eInvoiceStatus: receipt.status, eInvoiceFlowId: receipt.flowId, eInvoiceSubmittedAt: new Date() },
+    });
+    // Double clic : l'autre requête a déjà enregistré son dépôt.
+    if (!count) throw new ConflictException('La facture a été transmise entre-temps, rechargez la page');
+    return this.get(organizationId, id);
   }
 }

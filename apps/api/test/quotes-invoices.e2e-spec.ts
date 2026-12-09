@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { MailService } from '../src/common/mail/mail.service.js';
 import type { CommercialDocumentSnapshot } from '../src/common/pdf/commercial-document.js';
+import { demoSiret } from '../src/demo/demo-data.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 type Agent = ReturnType<typeof request.agent>;
@@ -418,15 +419,82 @@ describe('Devis, conversion en facture et PDF (e2e)', () => {
     await intruder.agent.post(`/quotes/${quote.id}/convert-to-invoice`).expect(404);
   });
 
+  it('émet une facture Factur-X et la transmet à la Plateforme Agréée de démo en B2B seulement', async () => {
+    const { agent, organizationId, clientId } = await setupOrg('facturx');
+    const intruder = await setupOrg('facturx-intrus');
+    const company = await prisma.client.create({ data: { organizationId, type: 'COMPANY', siret: '41234567800021', name: 'SCI Les Tilleuls' } });
+    const signedQuote = async (client: string) => {
+      const quote = await createQuote(agent, client, { depositRateBp: 0 });
+      await advance(agent, quote.id, 'SENT', 'SIGNED');
+      return quote.id;
+    };
+    const invoiceFor = async (client: string) =>
+      (await agent.post(`/quotes/${await signedQuote(client)}/convert-to-invoice`).expect(201)).body as { id: string; eInvoiceStatus: string };
+
+    // Sans SIRET d'entreprise, pas de facture B2B (SIREN vendeur obligatoire, BR-FR-10) ; le devis reste facturable ensuite.
+    const blocked = await signedQuote(company.id);
+    const refusal = await agent.post(`/quotes/${blocked}/convert-to-invoice`).expect(409);
+    expect((refusal.body as Body).message).toMatch(/SIRET de votre entreprise/);
+    expect((await agent.get(`/quotes/${blocked}`).expect(200)).body).toMatchObject({ status: 'SIGNED' });
+    const sellerSiret = demoSiret();
+    await prisma.organization.update({ where: { id: organizationId }, data: { siret: sellerSiret } });
+
+    const b2b = await invoiceFor(company.id);
+    expect(b2b.eInvoiceStatus).toBe('READY');
+    const xml = await agent.get(`/invoices/${b2b.id}/facturx-xml`).buffer(true).parse(binary).expect(200);
+    expect(xml.get('Content-Type')).toBe('application/xml; charset=utf-8');
+    const cii = (xml.body as Buffer).toString();
+    expect(cii).toContain('<ram:BuyerTradeParty><ram:GlobalID schemeID="0009">41234567800021</ram:GlobalID>');
+    expect(cii).toContain('<ram:DuePayableAmount>655.20</ram:DuePayableAmount>');
+    expect(cii).toContain(`<ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">${sellerSiret.slice(0, 9)}</ram:ID>`);
+    expect(cii).toContain('<ram:SubjectCode>PMT</ram:SubjectCode>');
+    const pdf = ((await agent.get(`/invoices/${b2b.id}/pdf`).buffer(true).parse(binary).expect(200)).body as Buffer).toString('latin1');
+    expect(pdf).toContain('/AFRelationship /Alternative');
+    expect(pdf).toContain('(factur-x.xml)');
+
+    await intruder.agent.get(`/invoices/${b2b.id}/facturx-xml`).expect(404);
+    await intruder.agent.post(`/invoices/${b2b.id}/e-invoice`).expect(404);
+    const submitted = (await agent.post(`/invoices/${b2b.id}/e-invoice`).expect(200)).body as Body;
+    expect(submitted).toMatchObject({ eInvoiceStatus: 'ACCEPTED', eInvoiceFlowId: expect.stringMatching(/^DEMO-/) as unknown });
+    await agent.post(`/invoices/${b2b.id}/e-invoice`).expect(409);
+
+    const b2c = await invoiceFor(clientId);
+    expect(b2c.eInvoiceStatus).toBe('NOT_APPLICABLE');
+    await agent.post(`/invoices/${b2c.id}/e-invoice`).expect(409);
+
+    // Facture B2B dont le snapshot a perdu le SIRET de l'acheteur : la plateforme refuse le dépôt, la facture reste à transmettre.
+    const source = await prisma.invoice.findUniqueOrThrow({ where: { id: b2b.id } });
+    const snapshot = source.snapshot as unknown as CommercialDocumentSnapshot;
+    const orphan = await prisma.invoice.create({
+      data: {
+        ...source, id: undefined, number: 99, eInvoiceStatus: 'READY', eInvoiceFlowId: null, eInvoiceSubmittedAt: null, createdAt: undefined, updatedAt: undefined,
+        snapshot: { ...snapshot, client: { ...snapshot.client, siret: null } },
+      },
+    });
+    const refused = await agent.post(`/invoices/${orphan.id}/e-invoice`).expect(422);
+    expect((refused.body as Body).message).toMatch(/SIRET du client manquant/);
+    expect((await prisma.invoice.findUniqueOrThrow({ where: { id: orphan.id } })).eInvoiceStatus).toBe('READY');
+
+    // Un avoir B2B se dépose comme la facture qu'il annule ; celui d'une facture B2C reste hors dépôt.
+    const credit = (await agent.post(`/invoices/${b2b.id}/credit-note`).expect(201)).body as { id: string; eInvoiceStatus: string };
+    expect(credit.eInvoiceStatus).toBe('READY');
+    expect(((await agent.get(`/invoices/${credit.id}/facturx-xml`).buffer(true).parse(binary).expect(200)).body as Buffer).toString()).toContain('<ram:TypeCode>381</ram:TypeCode>');
+    expect((await agent.post(`/invoices/${credit.id}/e-invoice`).expect(200)).body).toMatchObject({ kind: 'CREDIT_NOTE', eInvoiceStatus: 'ACCEPTED' });
+    const b2cCredit = (await agent.post(`/invoices/${b2c.id}/credit-note`).expect(201)).body as { id: string; eInvoiceStatus: string };
+    expect(b2cCredit.eInvoiceStatus).toBe('NOT_APPLICABLE');
+    await agent.post(`/invoices/${b2cCredit.id}/e-invoice`).expect(409);
+  });
+
   it('imprime les mentions légales : décennale sur devis et facture, pénalités et 40 € sur la facture, figées à l’émission', async () => {
     const { agent, organizationId } = await setupOrg('mentions');
     const settings = {
-      name: 'Plomberie mentions', legalForm: 'SARL', siret: '', vatNumber: 'fr 94 845123456', vatExempt: false, phone: '', email: '', address: '27 rue Paul Bert, 69003 Lyon',
+      // SIRET obligatoire pour facturer un professionnel ; fictif et unique (base partagée entre exécutions).
+      name: 'Plomberie mentions', legalForm: 'SARL', siret: demoSiret(), vatNumber: 'fr 94 845123456', vatExempt: false, phone: '', email: '', address: '27 rue Paul Bert, 69003 Lyon',
       decennialInsurer: 'Mutuelle Bâtiment Assurances', decennialPolicyNumber: 'DEC-2026-458712', decennialCoverageZone: 'France métropolitaine',
     };
     await agent.put('/organization').send({ ...settings, vatNumber: '' }).expect(400);
     const saved = (await agent.put('/organization').send(settings).expect(200)).body as Body;
-    expect(saved).toMatchObject({ vatNumber: 'FR94845123456', siret: null, decennialInsurer: 'Mutuelle Bâtiment Assurances' });
+    expect(saved).toMatchObject({ vatNumber: 'FR94845123456', siret: settings.siret, decennialInsurer: 'Mutuelle Bâtiment Assurances' });
     expect((await agent.get('/organization').expect(200)).body).toEqual(saved);
 
     const client = await prisma.client.create({ data: { organizationId, type: 'COMPANY', siret: '41234567800021', name: 'SCI Les Tilleuls' } });

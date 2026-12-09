@@ -26,6 +26,29 @@ export type CommercialDocumentSnapshot = {
   };
 };
 
+/**
+ * Conditions de règlement obligatoires d'une facture, avec leur code de note (UNTDID 4451) repris dans le XML Factur-X (BR-FR-05) :
+ * AAB escompte, PMD pénalités de retard, PMT indemnité de recouvrement (professionnels seulement).
+ */
+export function paymentTerms(s: CommercialDocumentSnapshot): { code: 'AAB' | 'PMD' | 'PMT'; text: string }[] {
+  // Snapshots antérieurs sans type : le SIRET n'est conservé que pour un professionnel.
+  const professional = (s.client.type ?? (s.client.siret ? 'COMPANY' : 'INDIVIDUAL')) === 'COMPANY';
+  return [
+    { code: 'AAB', text: 'Pas d’escompte pour règlement anticipé.' },
+    {
+      code: 'PMD',
+      text:
+        'En cas de retard de paiement, des pénalités sont exigibles dès le jour suivant la date d’échéance, ' +
+        (professional
+          ? 'au taux d’intérêt appliqué par la BCE à son opération de refinancement la plus récente majoré de 10 points.'
+          : 'au taux de l’intérêt légal en vigueur.'),
+    },
+    ...(professional
+      ? [{ code: 'PMT' as const, text: 'Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : 40 € (art. L441-10 du Code de commerce).' }]
+      : []),
+  ];
+}
+
 export const snapshotQuoteInclude = {
   organization: {
     select: {

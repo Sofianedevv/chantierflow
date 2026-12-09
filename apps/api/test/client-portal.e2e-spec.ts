@@ -142,7 +142,8 @@ describe('Portail client, signature et acompte Stripe (e2e)', () => {
     const deliveries = await Promise.all([1, 2, 3].map(() => stripeEvent(eventId, quoteId, organizationId, depositCents)));
     deliveries.forEach((r) => expect(r.status).toBe(200));
     const paid = await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } });
-    expect(paid.status).toBe('DEPOSIT_PAID');
+    expect(paid).toMatchObject({ status: 'DEPOSIT_PAID', depositMethod: 'STRIPE' });
+    expect(paid.depositReference).toBeTruthy();
 
     await stripeEvent(eventId, quoteId, organizationId, depositCents).expect(200);
     expect(await prisma.stripeEvent.count({ where: { id: eventId } })).toBe(1);

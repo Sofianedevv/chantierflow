@@ -2,10 +2,12 @@ import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/com
 import {
   changeQuoteStatusSchema,
   createQuoteSchema,
+  recordDepositSchema,
   updateQuoteSchema,
   type AuthUser,
   type ChangeQuoteStatusInput,
   type CreateQuoteInput,
+  type RecordDepositInput,
   type UpdateQuoteInput,
 } from '@chantierflow/shared';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
@@ -45,6 +47,12 @@ export class QuotesController {
   @Patch(':id/status')
   changeStatus(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: changeQuoteStatusSchema }) body: ChangeQuoteStatusInput) {
     return this.quotes.changeStatus(user.organizationId, id, body);
+  }
+
+  @Post(':id/deposit')
+  @HttpCode(200)
+  recordDeposit(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: recordDepositSchema }) body: RecordDepositInput) {
+    return this.quotes.recordDeposit(user.organizationId, id, body);
   }
 
   @Get(':id/pdf')

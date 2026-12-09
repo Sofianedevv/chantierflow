@@ -30,8 +30,8 @@ export const updateQuoteSchema = quoteFieldsSchema
   .refine((v) => Object.keys(v).length > 0, { message: 'Aucun champ à modifier' });
 export type UpdateQuoteInput = z.infer<typeof updateQuoteSchema>;
 
-/** INVOICED passe uniquement par la conversion en facture. */
-export const changeQuoteStatusSchema = z.object({ status: quoteStatusSchema.exclude(['DRAFT', 'INVOICED']) });
+/** INVOICED passe uniquement par la conversion en facture, DEPOSIT_PAID par Stripe ou l'encaissement manuel. */
+export const changeQuoteStatusSchema = z.object({ status: quoteStatusSchema.exclude(['DRAFT', 'DEPOSIT_PAID', 'INVOICED']) });
 export type ChangeQuoteStatusInput = z.infer<typeof changeQuoteStatusSchema>;
 
 /** Numéro affiché d'une facture : FAC-<année d'émission>-<séquence de l'organisation sur 4 chiffres>. */
@@ -44,3 +44,19 @@ export const signQuoteSchema = z.object({
   consent: z.literal(true, { error: 'Le consentement à la signature électronique est obligatoire' }),
 });
 export type SignQuoteInput = z.infer<typeof signQuoteSchema>;
+
+/** Mode de règlement de l'acompte ; STRIPE est réservé au webhook. */
+export const depositMethodSchema = z.enum(['STRIPE', 'TRANSFER', 'CHECK', 'CASH']);
+export type DepositMethod = z.infer<typeof depositMethodSchema>;
+
+/** Encaissement manuel de l'acompte (virement, chèque, espèces) par l'artisan. */
+export const recordDepositSchema = z.object({
+  method: depositMethodSchema.exclude(['STRIPE']),
+  paidAt: z.coerce
+    .date()
+    // Évalué à chaque requête (un .max(new Date()) serait figé au démarrage) ; un jour de marge pour les fuseaux.
+    .refine((d) => d.getTime() <= Date.now() + 86_400_000, { error: "La date d'encaissement ne peut pas être future" })
+    .optional(),
+  reference: z.string().trim().max(120).optional(),
+});
+export type RecordDepositInput = z.infer<typeof recordDepositSchema>;

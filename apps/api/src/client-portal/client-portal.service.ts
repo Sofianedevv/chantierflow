@@ -199,7 +199,7 @@ export class ClientPortalService {
         }
         const { count } = await tx.quote.updateMany({
           where: { id: quoteId, organizationId, status: 'SIGNED' },
-          data: { status: 'DEPOSIT_PAID', depositPaidAt: new Date() },
+          data: { status: 'DEPOSIT_PAID', depositPaidAt: new Date(), depositMethod: 'STRIPE', depositReference: session.id },
         });
         if (!count) this.logger.warn(`Acompte ${session.id} reçu pour le devis ${quoteId} au statut ${quote.status} : remboursement à vérifier`);
       });

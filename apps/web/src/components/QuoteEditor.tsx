@@ -1,12 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { FileDown, HardHat, Plus, Receipt, Share2, Trash2 } from "lucide-react";
-import { Fragment, useState, type ReactNode } from "react";
+import { Banknote, FileDown, HardHat, Plus, Receipt, Share2, Trash2 } from "lucide-react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { canTransitionQuote, computeQuoteTotals, createQuoteSchema, type QuoteItemType } from "@chantierflow/shared";
+import { canTransitionQuote, computeQuoteTotals, createQuoteSchema, type QuoteItemType, type RecordDepositInput } from "@chantierflow/shared";
 import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/hooks/useToast";
-import { api, eur, pct } from "@/lib/api";
+import { api, date, eur, pct } from "@/lib/api";
+import { depositMethodLabels } from "@/lib/labels";
 import type { Client, Invoice, Quote } from "@/lib/types";
 
 // Saisie en unités humaines (€, %, quantités décimales) ; l'API reçoit centimes, points de base et millièmes.
@@ -238,6 +239,20 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
     await api(`/quotes/${quote.id}/status`, { method: "PATCH", json: { status: "IN_PROGRESS" } });
     return { text: "Chantier démarré" };
   });
+  // Pas de <form> : QuoteActions est rendu dans le formulaire de l'éditeur, et les formulaires ne s'imbriquent pas.
+  const depositFields = useRef<HTMLFieldSetElement>(null);
+  const recordDeposit = () => {
+    const field = (name: string) => (depositFields.current?.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value;
+    const body = {
+      method: field("method") as RecordDepositInput["method"],
+      paidAt: field("paidAt") || undefined,
+      reference: field("reference") || undefined,
+    };
+    run("deposit", async () => {
+      await api(`/quotes/${quote.id}/deposit`, { method: "POST", json: body });
+      return { text: "Acompte enregistré" };
+    })();
+  };
   const convert = run("convert", async () => {
     const created = await api<Invoice>(`/quotes/${quote.id}/convert-to-invoice`, { method: "POST" });
     setInvoices([...(invoices ?? []), created]);
@@ -246,12 +261,38 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
 
   // Une seule action principale : l'étape suivante du devis.
   const canStart = canTransitionQuote(quote.status, "IN_PROGRESS", quote);
-  const canConvert = quote.status === "IN_PROGRESS" && !invoice;
-  const shareFirst = !canStart && !canConvert && !invoice;
+  const awaitingDeposit = quote.status === "SIGNED" && quote.depositCents > 0;
+  // Facturable dès la signature (acompte réglé s'il y en a un) : règle partagée avec l'API.
+  const canConvert = canTransitionQuote(quote.status, "INVOICED", quote) && !invoice;
+  const shareFirst = !canStart && !canConvert && !invoice && !awaitingDeposit;
 
   return (
     <section aria-label="Actions" className="card flex flex-col gap-2">
       <h2 className="mb-1 font-bold">Actions</h2>
+      {awaitingDeposit && (
+        <fieldset
+          ref={depositFields}
+          className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3"
+          // Entrée dans un champ enregistre l'acompte au lieu de soumettre le formulaire de l'éditeur.
+          onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) { e.preventDefault(); if (!busy) recordDeposit(); } }}
+        >
+          <legend className="text-sm font-semibold">Acompte de {eur(quote.depositCents)} attendu</legend>
+          <label className="label" htmlFor="deposit-method">Mode de règlement</label>
+          <select id="deposit-method" name="method" className="input" defaultValue="TRANSFER">
+            {(["TRANSFER", "CHECK", "CASH"] as const).map((m) => <option key={m} value={m}>{depositMethodLabels[m]}</option>)}
+          </select>
+          <label className="label" htmlFor="deposit-date">Reçu le (optionnel)</label>
+          <input id="deposit-date" name="paidAt" type="date" className="input" max={new Date().toISOString().slice(0, 10)} />
+          <label className="label" htmlFor="deposit-ref">Référence (optionnel)</label>
+          <input id="deposit-ref" name="reference" className="input" maxLength={120} placeholder="N° de chèque, libellé du virement…" />
+          <button type="button" className="btn btn-primary" aria-busy={busy === "deposit"} disabled={!!busy} onClick={recordDeposit}><Banknote className="size-4.5" /> Marquer l&apos;acompte reçu</button>
+        </fieldset>
+      )}
+      {quote.depositPaidAt && (
+        <p className="text-sm text-slate-600">
+          Acompte reçu le {date(quote.depositPaidAt)}{quote.depositMethod && ` (${depositMethodLabels[quote.depositMethod]}${quote.depositReference ? `, ${quote.depositReference}` : ""})`}
+        </p>
+      )}
       {canStart && <button type="button" className="btn btn-primary" aria-busy={busy === "start"} disabled={!!busy} onClick={start}><HardHat className="size-4.5" /> Démarrer le chantier</button>}
       <button type="button" className={`btn ${shareFirst ? "btn-primary" : ""}`} aria-busy={busy === "share"} disabled={!!busy} onClick={share}><Share2 className="size-4.5" /> Partager le lien client</button>
       <a className="btn" href={`/api/quotes/${quote.id}/pdf`} download><FileDown className="size-4.5" /> PDF du devis</a>
@@ -262,7 +303,7 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
           <button type="button" className={`btn ${canConvert ? "btn-primary" : ""}`} aria-busy={busy === "convert"} disabled={!!busy || !canConvert} aria-describedby={canConvert ? undefined : "convert-hint"} onClick={convert}>
             <Receipt className="size-4.5" /> Convertir en facture
           </button>
-          {!canConvert && <p id="convert-hint" className="text-xs text-slate-500">Disponible une fois le chantier en cours</p>}
+          {!canConvert && <p id="convert-hint" className="text-xs text-slate-500">{awaitingDeposit ? "Disponible une fois l'acompte reçu" : "Disponible une fois le devis signé"}</p>}
         </>
       )}
       {toast}

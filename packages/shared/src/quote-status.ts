@@ -14,8 +14,9 @@ export type QuoteStatus = z.infer<typeof quoteStatusSchema>;
 const transitions: Record<QuoteStatus, readonly QuoteStatus[]> = {
   DRAFT: ['SENT'],
   SENT: ['SIGNED'],
-  SIGNED: ['DEPOSIT_PAID', 'IN_PROGRESS'],
-  DEPOSIT_PAID: ['IN_PROGRESS'],
+  // INVOICED dès la signature : un petit chantier peut être facturé sans passer par « démarré ».
+  SIGNED: ['DEPOSIT_PAID', 'IN_PROGRESS', 'INVOICED'],
+  DEPOSIT_PAID: ['IN_PROGRESS', 'INVOICED'],
   IN_PROGRESS: ['INVOICED'],
   INVOICED: ['PAID'],
   PAID: [],
@@ -34,8 +35,8 @@ export class InvalidQuoteTransitionError extends Error {
 
 /**
  * Valide le passage `from` -> `to` et renvoie le nouveau statut.
- * Un devis avec acompte (depositCents > 0) doit passer par DEPOSIT_PAID avant IN_PROGRESS ;
- * un devis sans acompte ne peut pas y passer.
+ * Un devis avec acompte (depositCents > 0) doit passer par DEPOSIT_PAID (Stripe ou encaissement manuel)
+ * avant IN_PROGRESS ou INVOICED ; un devis sans acompte ne peut pas y passer.
  */
 export function transitionQuote(
   from: QuoteStatus,
@@ -45,8 +46,8 @@ export function transitionQuote(
   if (!transitions[from].includes(to)) {
     throw new InvalidQuoteTransitionError(from, to, `autorisées depuis ${from} : ${transitions[from].join(', ') || 'aucune'}`);
   }
-  if (from === 'SIGNED' && to === 'IN_PROGRESS' && depositCents > 0) {
-    throw new InvalidQuoteTransitionError(from, to, "l'acompte doit être payé avant le démarrage du chantier");
+  if (from === 'SIGNED' && (to === 'IN_PROGRESS' || to === 'INVOICED') && depositCents > 0) {
+    throw new InvalidQuoteTransitionError(from, to, "l'acompte doit être payé avant le démarrage du chantier ou la facturation");
   }
   if (to === 'DEPOSIT_PAID' && depositCents <= 0) {
     throw new InvalidQuoteTransitionError(from, to, "ce devis ne prévoit pas d'acompte");

@@ -64,7 +64,11 @@ describe('Devis, conversion en facture et PDF (e2e)', () => {
   }
 
   async function advance(agent: Agent, id: string, ...statuses: string[]) {
-    for (const status of statuses) await agent.patch(`/quotes/${id}/status`).send({ status }).expect(200);
+    for (const status of statuses) {
+      // L'acompte s'enregistre par Stripe ou par l'encaissement manuel, plus par le changement de statut.
+      if (status === 'DEPOSIT_PAID') await agent.post(`/quotes/${id}/deposit`).send({ method: 'TRANSFER' }).expect(200);
+      else await agent.patch(`/quotes/${id}/status`).send({ status }).expect(200);
+    }
   }
 
   it('crée un devis multi-TVA et recalcule tous les montants côté serveur', async () => {
@@ -115,14 +119,62 @@ describe('Devis, conversion en facture et PDF (e2e)', () => {
     await advance(agent, quote.id, 'SENT');
     await agent.patch(`/quotes/${quote.id}`).send({ title: 'Modifié après envoi' }).expect(409);
     await advance(agent, quote.id, 'SIGNED');
-    // Avec acompte, le chantier ne démarre pas avant son paiement ; et pas de facture avant le chantier.
+    // Avec acompte, ni démarrage du chantier ni facture avant son paiement ; DEPOSIT_PAID ne passe pas par /status.
     await agent.patch(`/quotes/${quote.id}/status`).send({ status: 'IN_PROGRESS' }).expect(409);
     await agent.post(`/quotes/${quote.id}/convert-to-invoice`).expect(409);
+    await agent.patch(`/quotes/${quote.id}/status`).send({ status: 'DEPOSIT_PAID' }).expect(400);
 
     const signed = await agent.get(`/quotes/${quote.id}`).expect(200);
     expect(signed.body).toMatchObject({ status: 'SIGNED', title: 'Rénovation salle de bain' });
     expect((signed.body as Body).sentAt).toBeTruthy();
     expect((signed.body as Body).signedAt).toBeTruthy();
+  });
+
+  it("enregistre l'acompte encaissé manuellement, une seule fois, puis démarre le chantier avec son intervention", async () => {
+    const { agent, clientId } = await setupOrg('deposit');
+    const intruder = await setupOrg('deposit-intrus');
+    const quote = await createQuote(agent, clientId);
+
+    // Pas d'acompte avant la signature, ni de mode de règlement inconnu ou réservé à Stripe.
+    await agent.post(`/quotes/${quote.id}/deposit`).send({ method: 'CASH' }).expect(409);
+    await advance(agent, quote.id, 'SENT', 'SIGNED');
+    await agent.post(`/quotes/${quote.id}/deposit`).send({ method: 'STRIPE' }).expect(400);
+    await intruder.agent.post(`/quotes/${quote.id}/deposit`).send({ method: 'CASH' }).expect(404);
+
+    const paidAt = '2026-12-01T10:00:00.000Z';
+    const attempts = await Promise.all(
+      [1, 2].map(() => agent.post(`/quotes/${quote.id}/deposit`).send({ method: 'CHECK', paidAt, reference: 'Chèque 0042' })),
+    );
+    expect(attempts.map((r) => r.status)).toEqual([200, 200]);
+    expect(attempts[0].body).toMatchObject({ status: 'DEPOSIT_PAID', depositPaidAt: paidAt, depositMethod: 'CHECK', depositReference: 'Chèque 0042' });
+    // Rejouer l'encaissement ne réécrit pas la trace.
+    const replay = await agent.post(`/quotes/${quote.id}/deposit`).send({ method: 'CASH' }).expect(200);
+    expect(replay.body).toMatchObject({ status: 'DEPOSIT_PAID', depositMethod: 'CHECK', depositPaidAt: paidAt });
+
+    await advance(agent, quote.id, 'IN_PROGRESS');
+    const interventions = await prisma.intervention.findMany({ where: { quoteId: quote.id } });
+    expect(interventions).toHaveLength(1);
+    expect(interventions[0]).toMatchObject({ clientId });
+    expect(interventions[0].startedAt).toBeTruthy();
+    // Le chantier apparaît dans la liste des chantiers.
+    const list = (await agent.get('/interventions').expect(200)).body as { quote: { id: string } | null }[];
+    expect(list.filter((i) => i.quote?.id === quote.id)).toHaveLength(1);
+
+    const invoice = await agent.post(`/quotes/${quote.id}/convert-to-invoice`).expect(201);
+    expect(invoice.body).toMatchObject({ depositPaidCents: 19_656, amountDueCents: 45_864 });
+  });
+
+  it('facture dès la signature sans acompte, ou dès l’acompte reçu, sans démarrer le chantier', async () => {
+    const { agent, clientId } = await setupOrg('early');
+    const noDeposit = await createQuote(agent, clientId, { depositRateBp: 0 });
+    await advance(agent, noDeposit.id, 'SENT', 'SIGNED');
+    await agent.post(`/quotes/${noDeposit.id}/deposit`).send({ method: 'CASH' }).expect(409);
+    await agent.post(`/quotes/${noDeposit.id}/convert-to-invoice`).expect(201);
+
+    const withDeposit = await createQuote(agent, clientId);
+    await advance(agent, withDeposit.id, 'SENT', 'SIGNED', 'DEPOSIT_PAID');
+    const res = await agent.post(`/quotes/${withDeposit.id}/convert-to-invoice`).expect(201);
+    expect(res.body).toMatchObject({ number: 2, depositPaidCents: 19_656 });
   });
 
   it('convertit en facture en une transaction : numéro séquentiel, montants figés, une seule facture même en concurrence', async () => {

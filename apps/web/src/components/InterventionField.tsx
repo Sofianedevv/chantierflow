@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
-import { ArrowLeft, Camera, MapPin, Navigation, Phone } from "lucide-react";
+import { ArrowLeft, Camera, FileDown, MapPin, Navigation, Phone } from "lucide-react";
 import { use, useState } from "react";
 import { interventionStatusOf, interventionStatusSchema, MAX_PHOTO_BYTES, type InterventionStatus } from "@chantierflow/shared";
 import { BeforeAfter } from "@/components/PhotoGallery";
+import { ReceptionForm } from "@/components/ReceptionForm";
 import { ErrorNote, Loading, StatusBadge } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/hooks/useToast";
@@ -13,6 +14,7 @@ import { interventionStatusLabels, interventionStatusTones } from "@/lib/labels"
 import type { Intervention } from "@/lib/types";
 
 type Upload = { key: string; url: string; headers: Record<string, string> };
+const noteTime = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 
 export function InterventionField({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -48,6 +50,10 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
       return api<Intervention>(`/interventions/${id}/photos`, { json: { key: upload.key, type } });
     });
 
+  const deletePhoto = (photoId: string) => {
+    if (window.confirm("Supprimer définitivement cette photo ?")) void run("delete-photo", "Photo supprimée", () => api<Intervention>(`/interventions/${id}/photos/${photoId}`, { method: "DELETE" }));
+  };
+
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!it) return <Loading />;
   const current = interventionStatusOf(it);
@@ -79,6 +85,7 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
 
       <BeforeAfter
         photos={it.photos ?? []}
+        onDelete={busy ? undefined : deletePhoto}
         action={(type) => (
           <label className={`btn btn-accent min-h-14 text-base ${busy ? "pointer-events-none opacity-50" : ""}`} aria-busy={busy === type + "-photo"}>
             {busy !== type + "-photo" && <Camera className="size-5" />}
@@ -99,13 +106,39 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
       />
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">Notes terrain</h2>
-        {it.notes && <p className="card whitespace-pre-line">{it.notes}</p>}
+        <h2 className="text-lg font-bold">Journal de chantier</h2>
         <label className="sr-only" htmlFor="note">Nouvelle note</label>
         <textarea id="note" rows={3} className="input py-2 text-base" placeholder="Fuite repérée sous l'évier…" value={note} onChange={(e) => setNote(e.target.value)} />
         <button className="btn btn-primary min-h-14 text-base" aria-busy={busy === "note"} disabled={!note.trim() || !!busy} onClick={addNote}>
           Ajouter la note
         </button>
+        {it.notes.length > 0 && (
+          <ol className="flex flex-col gap-2">
+            {it.notes.map((n) => (
+              <li key={n.id} className="card flex flex-col gap-1">
+                <p className="text-sm text-slate-600">
+                  <time dateTime={n.createdAt}>{noteTime.format(new Date(n.createdAt))}</time> · {n.author?.name ?? "Ancien membre"}
+                </p>
+                <p className="whitespace-pre-line">{n.content}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-bold">Procès-verbal de réception</h2>
+        {it.reception ? (
+          <div className="card flex flex-col gap-2">
+            <p>
+              Signé le {noteTime.format(new Date(it.reception.signedAt))} par {it.reception.clientSignerName} (client) et {it.reception.artisanName}.
+            </p>
+            <p className="whitespace-pre-line text-slate-700">{it.reception.reserves ? `Réserves : ${it.reception.reserves}` : "Réception sans réserve."}</p>
+            <a className="btn min-h-12" href={`/api/interventions/${id}/reception/pdf`} download><FileDown className="size-5" /> Télécharger le PV (PDF)</a>
+          </div>
+        ) : (
+          <ReceptionForm disabled={!!busy} onSign={(body) => run("reception", "Procès-verbal signé", () => api<Intervention>(`/interventions/${id}/reception`, { json: body }))} />
+        )}
       </section>
 
       {/* Statut fixé juste au-dessus de la barre basse : un seul geste du pouce, où que l'on soit dans la page. */}
@@ -118,7 +151,7 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
               className={`btn min-h-12 text-base ${s === current ? "btn-primary" : ""}`}
               aria-pressed={s === current}
               aria-busy={busy === s}
-              disabled={!!busy}
+              disabled={!!busy || !!it.reception}
               onClick={() => setStatus(s)}
             >
               {interventionStatusLabels[s]}

@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { DEMO_EMAIL } from '../src/auth/auth.constants.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { inviteMember } from './invite.js';
 
 // Nécessite PostgreSQL migré et seedé (npm run db:deploy && npm run db:seed).
 describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
@@ -69,21 +70,17 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
 
   it('un COLLABORATOR voit les chantiers mais reçoit 403 sur devis, factures et équipe', async () => {
     const { agent: owner, user: ownerUser } = await registerOrg('rbac');
-    const created = await owner
-      .post('/team/collaborators')
-      .send({ name: 'Apprenti', email: email('apprenti'), password })
-      .expect(201);
-    expect(created.body).toMatchObject({ role: 'COLLABORATOR', organizationId: ownerUser.organizationId });
-
-    const collab = request.agent(app.getHttpServer());
-    await collab.post('/auth/login').send({ email: email('apprenti'), password }).expect(200);
+    const { agent: collab, user: created } = await inviteMember(app, owner, email('apprenti'));
+    expect(created).toMatchObject({ role: 'COLLABORATOR', organizationId: ownerUser.organizationId });
 
     await collab.get('/interventions').expect(200);
     await collab.get('/invoices').expect(403);
     await collab.get(`/invoices/${randomUUID()}`).expect(403);
     await collab.get('/quotes').expect(403);
     await collab.get('/team').expect(403);
-    await collab.post('/team/collaborators').send({ name: 'Intrus', email: email('intrus'), password }).expect(403);
+    await collab.post('/team/invitations').send({ email: email('intrus'), role: 'OWNER' }).expect(403);
+    await collab.patch(`/team/members/${created.id}/role`).send({ role: 'OWNER' }).expect(403);
+    await collab.delete(`/team/members/${ownerUser.id}`).expect(403);
 
     await owner.get('/invoices').expect(200);
   });
@@ -93,7 +90,7 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
     const b = await registerOrg('orgb');
     const organizationId = a.user.organizationId;
     const client = await prisma.client.create({ data: { organizationId, name: 'Client de A' } });
-    const intervention = await prisma.intervention.create({ data: { organizationId, clientId: client.id, notes: 'note A' } });
+    const intervention = await prisma.intervention.create({ data: { organizationId, clientId: client.id, notes: { create: { content: 'note A' } } } });
     const quote = await prisma.quote.create({ data: { organizationId, clientId: client.id, title: 'Devis de A' } });
 
     await b.agent.get(`/interventions/${intervention.id}`).expect(404);
@@ -105,13 +102,13 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
     expect((await b.agent.get('/interventions').expect(200)).body).toEqual([]);
     expect((await b.agent.get('/quotes').expect(200)).body).toEqual([]);
 
-    const untouched = await prisma.intervention.findUniqueOrThrow({ where: { id: intervention.id }, include: { photos: true } });
-    expect(untouched.notes).toBe('note A');
+    const untouched = await prisma.intervention.findUniqueOrThrow({ where: { id: intervention.id }, include: { photos: true, notes: true } });
+    expect(untouched.notes.map((n) => n.content)).toEqual(['note A']);
     expect(untouched.photos).toEqual([]);
 
     // Contrôle positif : la même requête passe pour A.
     const updated = await a.agent.post(`/interventions/${intervention.id}/notes`).send({ text: 'ajout' }).expect(201);
-    expect((updated.body as { notes: string }).notes).toBe('note A\najout');
+    expect((updated.body as { notes: { content: string }[] }).notes.map((n) => n.content)).toEqual(['ajout', 'note A']);
     await a.agent.get(`/quotes/${quote.id}`).expect(200);
   });
 });

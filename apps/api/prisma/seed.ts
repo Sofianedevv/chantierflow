@@ -177,7 +177,7 @@ async function main() {
       quoteId: bathroom.id,
       scheduledAt: days(-3),
       startedAt: days(-3),
-      notes: 'Dépose terminée. Arrivée d’eau à reprendre en PER, prévoir 2 coudes supplémentaires.',
+      notes: { create: { content: 'Dépose terminée. Arrivée d’eau à reprendre en PER, prévoir 2 coudes supplémentaires.', createdAt: days(-3) } },
       photos: {
         create: [
           await demoPhoto(`${org.id}/interventions/sdb-martin/before-1.svg`, 'Baignoire avant dépose'),

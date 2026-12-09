@@ -20,8 +20,15 @@ export const registerSchema = z.object({
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
-export const createCollaboratorSchema = z.object({ name: nameSchema, email: emailSchema, password: passwordSchema });
-export type CreateCollaboratorInput = z.infer<typeof createCollaboratorSchema>;
+/** Le patron invite par email ; l'invité choisit lui-même son nom et son mot de passe à l'acceptation. */
+export const createInvitationSchema = z.object({ email: emailSchema, role: roleSchema });
+export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
+
+export const acceptInvitationSchema = z.object({ name: nameSchema, password: passwordSchema });
+export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
+
+export const updateMemberRoleSchema = z.object({ role: roleSchema });
+export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 
 export const authUserSchema = z.object({
   id: z.string(),

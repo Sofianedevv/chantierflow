@@ -1,13 +1,15 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import {
   addInterventionNoteSchema,
   addInterventionPhotoSchema,
   requestPhotoUploadSchema,
+  signReceptionSchema,
   updateInterventionStatusSchema,
   type AddInterventionNoteInput,
   type AddInterventionPhotoInput,
   type AuthUser,
   type RequestPhotoUploadInput,
+  type SignReceptionInput,
   type UpdateInterventionStatusInput,
 } from '@chantierflow/shared';
 import { CurrentUser } from '../auth/auth.decorators.js';
@@ -35,7 +37,7 @@ export class InterventionsController {
 
   @Post(':id/notes')
   addNote(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: addInterventionNoteSchema }) body: AddInterventionNoteInput) {
-    return this.interventions.addNote(user.organizationId, id, body.text, user.role);
+    return this.interventions.addNote(user.organizationId, id, body.text, user);
   }
 
   @Post(':id/photos/upload-url')
@@ -46,5 +48,20 @@ export class InterventionsController {
   @Post(':id/photos')
   addPhoto(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: addInterventionPhotoSchema }) body: AddInterventionPhotoInput) {
     return this.interventions.addPhoto(user.organizationId, id, body, user.role);
+  }
+
+  @Delete(':id/photos/:photoId')
+  deletePhoto(@CurrentUser() user: AuthUser, @Param('id') id: string, @Param('photoId') photoId: string) {
+    return this.interventions.deletePhoto(user.organizationId, id, photoId, user.role);
+  }
+
+  @Post(':id/reception')
+  signReception(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: signReceptionSchema }) body: SignReceptionInput) {
+    return this.interventions.signReception(user.organizationId, id, body, user);
+  }
+
+  @Get(':id/reception/pdf')
+  receptionPdf(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.interventions.receptionPdf(user.organizationId, id);
   }
 }

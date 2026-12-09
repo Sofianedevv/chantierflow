@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,9 +11,17 @@ import type { AuthUser } from '@chantierflow/shared';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { inviteMember } from './invite.js';
 
 type Upload = { key: string; url: string; headers: Record<string, string> };
-type Intervention = { startedAt: string | null; completedAt: string | null; quote: Record<string, unknown>; photos: { url: string; type: string }[] };
+type Intervention = {
+  startedAt: string | null;
+  completedAt: string | null;
+  quote: Record<string, unknown>;
+  photos: { id: string; url: string; type: string }[];
+  notes: { content: string; createdAt: string; author: { name: string } | null }[];
+  reception: { reserves: string | null; clientSignerName: string; artisanName: string; signedAt: string } | null;
+};
 // En-tête JPEG minimal : suffit à detectContentType.
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0]), Buffer.alloc(64)]);
 const pathOf = (url: string) => url.replace(/^https?:\/\/[^/]+\/api/, '');
@@ -49,13 +58,11 @@ describe('Interventions terrain : statut, photos signées, masquage financier (e
       .send({ organizationName: 'Org terrain', name: 'Patron', email: email(`${label}-owner`), password: 'motdepasse-e2e' })
       .expect(201);
     const { organizationId } = res.body as AuthUser;
-    await owner.post('/team/collaborators').send({ name: 'Compagnon', email: email(`${label}-collab`), password: 'motdepasse-e2e' }).expect(201);
-    const collab = request.agent(app.getHttpServer());
-    await collab.post('/auth/login').send({ email: email(`${label}-collab`), password: 'motdepasse-e2e' }).expect(200);
+    const { agent: collab } = await inviteMember(app, owner, email(`${label}-collab`));
     const client = await prisma.client.create({ data: { organizationId, name: 'Client' } });
     const quote = await prisma.quote.create({ data: { organizationId, clientId: client.id, title: 'Devis', subtotalHtCents: 10_000, totalHtCents: 10_000, totalVatCents: 2_000, totalTtcCents: 12_000 } });
     const intervention = await prisma.intervention.create({ data: { organizationId, clientId: client.id, quoteId: quote.id } });
-    return { owner, collab, id: intervention.id };
+    return { owner, collab, id: intervention.id, organizationId, clientId: client.id };
   }
 
   it('change le statut, envoie une photo par URL signée et masque les montants au COLLABORATOR', async () => {
@@ -97,5 +104,61 @@ describe('Interventions terrain : statut, photos signées, masquage financier (e
     await request(app.getHttpServer()).put(pathOf(upload.url)).set(upload.headers).send(html).expect(200);
     await owner.post(`/interventions/${id}/photos`).send({ key: upload.key, type: 'BEFORE' }).expect(415);
     await owner.post(`/interventions/${id}/photos`).send({ key: upload.key, type: 'BEFORE' }).expect(400);
+  });
+
+  async function uploadPhoto(agent: ReturnType<typeof request.agent>, id: string) {
+    const upload = (await agent.post(`/interventions/${id}/photos/upload-url`).send({ contentType: 'image/jpeg', size: jpeg.length }).expect(201)).body as Upload;
+    await request(app.getHttpServer()).put(pathOf(upload.url)).set(upload.headers).send(jpeg).expect(200);
+    const res = (await agent.post(`/interventions/${id}/photos`).send({ key: upload.key, type: 'BEFORE' }).expect(201)).body as Intervention;
+    return { photo: res.photos.at(-1)!, file: join(root, upload.key) };
+  }
+
+  it('journal : notes horodatées avec auteur, de la plus récente à la plus ancienne', async () => {
+    const { owner, collab, id } = await setup('j');
+    await owner.post(`/interventions/${id}/notes`).send({ text: 'Première' }).expect(201);
+    const { notes } = (await collab.post(`/interventions/${id}/notes`).send({ text: 'Seconde' }).expect(201)).body as Intervention;
+    expect(notes.map((n) => [n.content, n.author?.name])).toEqual([['Seconde', 'Compagnon'], ['Première', 'Patron']]);
+    expect(Date.parse(notes[0].createdAt)).toBeGreaterThanOrEqual(Date.parse(notes[1].createdAt));
+    await collab.post(`/interventions/${id}/notes`).send({ text: '   ' }).expect(400);
+  });
+
+  it("supprime une photo et son fichier, uniquement depuis l'organisation et l'intervention qui la possèdent", async () => {
+    const { owner, collab, id, organizationId, clientId } = await setup('d');
+    const { photo, file } = await uploadPhoto(collab, id);
+    expect(existsSync(file)).toBe(true);
+
+    // Autre organisation : 404, rien n'est supprimé.
+    const intruder = request.agent(app.getHttpServer());
+    await intruder.post('/auth/register').send({ organizationName: 'Intrus', name: 'X', email: email('d-intrus'), password: 'motdepasse-e2e' }).expect(201);
+    await intruder.delete(`/interventions/${id}/photos/${photo.id}`).expect(404);
+    // Même organisation, mais la photo n'appartient pas à cette intervention : 404.
+    const other = await prisma.intervention.create({ data: { organizationId, clientId } });
+    await owner.delete(`/interventions/${other.id}/photos/${photo.id}`).expect(404);
+    await request(app.getHttpServer()).delete(`/interventions/${id}/photos/${photo.id}`).expect(401);
+    expect(existsSync(file)).toBe(true);
+    expect(await prisma.interventionPhoto.count({ where: { id: photo.id } })).toBe(1);
+
+    const after = (await collab.delete(`/interventions/${id}/photos/${photo.id}`).expect(200)).body as Intervention;
+    expect(after.photos).toEqual([]);
+    expect(existsSync(file)).toBe(false);
+    await collab.delete(`/interventions/${id}/photos/${photo.id}`).expect(404);
+  });
+
+  it('PV de réception : signature unique horodatée, chantier clos et figé, PDF téléchargeable', async () => {
+    const { collab, id } = await setup('pv');
+    await collab.get(`/interventions/${id}/reception/pdf`).expect(404);
+    await collab.post(`/interventions/${id}/reception`).send({ reserves: 'Joint silicone à reprendre' }).expect(400);
+
+    const signed = (await collab.post(`/interventions/${id}/reception`).send({ clientSignerName: 'Mme Martin', reserves: 'Joint silicone à reprendre' }).expect(201))
+      .body as Intervention;
+    expect(signed.reception).toMatchObject({ clientSignerName: 'Mme Martin', artisanName: 'Compagnon', reserves: 'Joint silicone à reprendre' });
+    expect(signed.completedAt).toBe(signed.reception!.signedAt);
+    expect(signed.startedAt).not.toBeNull();
+
+    await collab.post(`/interventions/${id}/reception`).send({ clientSignerName: 'Autre' }).expect(409);
+    await collab.patch(`/interventions/${id}/status`).send({ status: 'IN_PROGRESS' }).expect(409);
+
+    const pdf = await collab.get(`/interventions/${id}/reception/pdf`).buffer(true).expect(200).expect('Content-Type', 'application/pdf');
+    expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
   });
 });

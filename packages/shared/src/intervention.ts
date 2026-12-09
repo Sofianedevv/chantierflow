@@ -3,6 +3,13 @@ import { z } from 'zod';
 export const addInterventionNoteSchema = z.object({ text: z.string().trim().min(1).max(5000) });
 export type AddInterventionNoteInput = z.infer<typeof addInterventionNoteSchema>;
 
+/** PV de réception signé sur place : nom du client signataire, réserves éventuelles (vide = sans réserve). */
+export const signReceptionSchema = z.object({
+  clientSignerName: z.string().trim().min(1).max(120),
+  reserves: z.string().trim().max(5000).optional(),
+});
+export type SignReceptionInput = z.infer<typeof signReceptionSchema>;
+
 /** Statut dérivé de startedAt / completedAt (pas de colonne dédiée). */
 export const interventionStatusSchema = z.enum(['SCHEDULED', 'IN_PROGRESS', 'DONE']);
 export type InterventionStatus = z.infer<typeof interventionStatusSchema>;

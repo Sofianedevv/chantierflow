@@ -88,6 +88,7 @@ model Organization {
   interventions Intervention[]
   signedTokens  SignedToken[]
   catalogItems  ServiceCatalogItem[]
+  invitations   Invitation[]
 
   @@map("organizations")
 }
@@ -102,7 +103,8 @@ model User {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  interventionNotes InterventionNote[]
 
   @@index([organizationId])
   @@map("users")
@@ -240,7 +242,6 @@ model Intervention {
   scheduledAt    DateTime? @map("scheduled_at")
   startedAt      DateTime? @map("started_at")
   completedAt    DateTime? @map("completed_at")
-  notes          String?
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
@@ -248,6 +249,8 @@ model Intervention {
   client       Client              @relation(fields: [clientId, organizationId], references: [id, organizationId], onDelete: NoAction)
   quote        Quote?              @relation(fields: [quoteId, organizationId], references: [id, organizationId], onDelete: NoAction)
   photos       InterventionPhoto[]
+  notes        InterventionNote[]
+  reception    ReceptionReport?
 
   @@index([organizationId, scheduledAt])
   @@index([clientId])
@@ -268,6 +271,37 @@ model InterventionPhoto {
 
   @@index([interventionId, type])
   @@map("intervention_photos")
+}
+
+// Journal de chantier : une entrée par note, jamais modifiée. Auteur à null si le membre a été retiré.
+model InterventionNote {
+  id             String   @id @default(uuid())
+  interventionId String   @map("intervention_id")
+  authorId       String?  @map("author_id")
+  content        String
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  intervention Intervention @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+  author       User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([interventionId, createdAt])
+  @@map("intervention_notes")
+}
+
+// Procès-verbal de réception : signé une seule fois, sur place, par le client et le membre de l'équipe.
+// Les noms sont figés (copie) : le PV reste valable si le membre est retiré ensuite.
+model ReceptionReport {
+  id               String   @id @default(uuid())
+  interventionId   String   @unique @map("intervention_id")
+  // Null : réception sans réserve.
+  reserves         String?
+  clientSignerName String   @map("client_signer_name")
+  artisanName      String   @map("artisan_name")
+  signedAt         DateTime @default(now()) @map("signed_at")
+
+  intervention Intervention @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+
+  @@map("reception_reports")
 }
 
 // Prestation ou matériau réutilisable, inséré comme ligne de devis (les valeurs sont copiées, pas liées).
@@ -303,6 +337,24 @@ model SignedToken {
   @@index([quoteId])
   @@index([organizationId, expiresAt])
   @@map("signed_tokens")
+}
+
+// Invitation d'un membre : seul le hash SHA-256 du token est stocké ; usage unique (acceptedAt).
+model Invitation {
+  id             String    @id @default(uuid())
+  organizationId String    @map("organization_id")
+  email          String
+  role           Role
+  tokenHash      String    @unique @map("token_hash")
+  expiresAt      DateTime  @map("expires_at")
+  acceptedAt     DateTime? @map("accepted_at")
+  revokedAt      DateTime? @map("revoked_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, email])
+  @@map("invitations")
 }
 
 // Événements Stripe déjà appliqués : la clé primaire garantit qu'un événement rejoué n'est traité qu'une fois.

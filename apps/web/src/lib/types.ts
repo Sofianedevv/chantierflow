@@ -45,10 +45,13 @@ export type Intervention = {
   scheduledAt: string | null;
   startedAt: string | null;
   completedAt: string | null;
-  notes: string | null;
+  /** Journal, du plus récent au plus ancien ; auteur null si le membre a été retiré. */
+  notes: { id: string; content: string; createdAt: string; author: { name: string } | null }[];
+  reception: { reserves: string | null; clientSignerName: string; artisanName: string; signedAt: string } | null;
   client: Client;
   /** Montants absents pour un COLLABORATOR (masqués par l'API). */
   quote: { id: string; title: string; totalTtcCents?: number; depositCents?: number; depositPaidAt?: string | null } | null;
   photos?: Photo[];
 };
+export type Invitation = { id: string; email: string; role: AuthUser["role"]; expiresAt: string };
 export type { AuthUser };

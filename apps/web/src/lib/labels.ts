@@ -5,21 +5,21 @@ export const quoteStatusLabels: Record<QuoteStatus, string> = {
   SENT: "Envoyé",
   SIGNED: "Signé",
   DEPOSIT_PAID: "Acompte payé",
-  IN_PROGRESS: "En chantier",
+  IN_PROGRESS: "En cours",
   INVOICED: "Facturé",
   PAID: "Payé",
 };
 export const interventionStatusLabels: Record<InterventionStatus, string> = { SCHEDULED: "Prévu", IN_PROGRESS: "En cours", DONE: "Terminé" };
 
-/** Couleur du point de statut : à faire, en cours, soldé. */
-export type Tone = "neutral" | "active" | "done";
+/** Une couleur par étape du cycle de vie, de la rédaction à l'encaissement. */
+export type Tone = "slate" | "sky" | "violet" | "indigo" | "amber" | "teal" | "emerald";
 export const quoteStatusTones: Record<QuoteStatus, Tone> = {
-  DRAFT: "neutral",
-  SENT: "active",
-  SIGNED: "active",
-  DEPOSIT_PAID: "active",
-  IN_PROGRESS: "active",
-  INVOICED: "done",
-  PAID: "done",
+  DRAFT: "slate",
+  SENT: "sky",
+  SIGNED: "violet",
+  DEPOSIT_PAID: "indigo",
+  IN_PROGRESS: "amber",
+  INVOICED: "teal",
+  PAID: "emerald",
 };
-export const interventionStatusTones: Record<InterventionStatus, Tone> = { SCHEDULED: "neutral", IN_PROGRESS: "active", DONE: "done" };
+export const interventionStatusTones: Record<InterventionStatus, Tone> = { SCHEDULED: "slate", IN_PROGRESS: "amber", DONE: "emerald" };

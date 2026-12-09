@@ -1,19 +1,43 @@
+import type { ReactNode } from "react";
 import type { Photo } from "@/lib/types";
+
+const titles = { BEFORE: "Avant", AFTER: "Après" } as const;
 
 /** URLs signées temporaires (1 h) : <img> simple, next/image n'a rien à optimiser ni à mettre en cache ici. */
 export function PhotoGallery({ photos }: { photos: Pick<Photo, "id" | "url" | "caption">[] }) {
-  if (!photos.length) return <p className="rounded-lg border border-dashed border-stone-300 p-4 text-center text-sm text-stone-500">Aucune photo</p>;
+  if (!photos.length) return <p className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-center text-sm text-slate-600">Aucune photo</p>;
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <ul className="grid grid-cols-2 gap-2">
       {photos.map((p) => (
         <li key={p.id}>
-          <a href={p.url} target="_blank" rel="noreferrer">
+          <a href={p.url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg ring-1 ring-slate-200 focus-visible:outline-2 focus-visible:outline-brand-600">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.url} alt={p.caption ?? "Photo de chantier"} loading="lazy" className="aspect-square w-full rounded-lg bg-stone-200 object-cover" />
+            <img src={p.url} alt={p.caption ?? "Photo de chantier"} loading="lazy" className="aspect-square w-full bg-slate-200 object-cover" />
           </a>
-          {p.caption && <p className="mt-1 text-xs text-stone-600">{p.caption}</p>}
+          {p.caption && <p className="mt-1 text-xs text-slate-700">{p.caption}</p>}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Avant et après côte à côte sur grand écran, l'un sous l'autre sur mobile. */
+export function BeforeAfter({ photos, action }: { photos: Pick<Photo, "id" | "url" | "caption" | "type">[]; action?: (type: Photo["type"]) => ReactNode }) {
+  return (
+    <div className="grid gap-6 sm:grid-cols-2">
+      {(["BEFORE", "AFTER"] as const).map((type) => {
+        const list = photos.filter((p) => p.type === type);
+        return (
+          <section key={type} className="flex flex-col gap-3">
+            <h3 className="flex items-center gap-2 font-semibold">
+              <span className={`badge ${type === "BEFORE" ? "bg-slate-100 text-slate-700 ring-slate-300" : "bg-emerald-50 text-emerald-800 ring-emerald-200"}`}>{titles[type]}</span>
+              <span className="text-sm font-normal text-slate-600 tabular-nums">{list.length} photo{list.length > 1 ? "s" : ""}</span>
+            </h3>
+            <PhotoGallery photos={list} />
+            {action?.(type)}
+          </section>
+        );
+      })}
+    </div>
   );
 }

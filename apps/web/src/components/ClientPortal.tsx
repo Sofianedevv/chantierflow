@@ -1,7 +1,7 @@
 "use client";
 import { use, useState } from "react";
-import { PhotoGallery } from "@/components/PhotoGallery";
-import { ErrorNote, Loading, StatusDot } from "@/components/States";
+import { BeforeAfter } from "@/components/PhotoGallery";
+import { ErrorNote, Loading, StatusBadge } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
 import { api, date, eur, pct } from "@/lib/api";
 import { quoteStatusLabels, quoteStatusTones } from "@/lib/labels";
@@ -47,32 +47,36 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
   const qty = (i: QuoteItem) => (i.quantityMilli / 1000).toLocaleString("fr-FR");
 
   return (
-    <div className="flex flex-col gap-8">
-      <header>
-        <p className="text-sm font-medium text-stone-500">{q.organization.name}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{q.title}</h1>
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-stone-600">
-          <span className="inline-flex items-center gap-2">
-            <StatusDot tone={quoteStatusTones[q.status]} />
-            {quoteStatusLabels[q.status]}
-          </span>
-          <span className="text-stone-300">·</span>
-          Pour {q.client.name}
-          {q.validUntil && (<><span className="text-stone-300">·</span>valable jusqu&apos;au {date(q.validUntil)}</>)}
-        </p>
-      </header>
+    <div className="flex flex-col gap-6">
+      {deposit === "success" && !q.depositPaidAt && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">Paiement reçu, confirmation en cours. Rechargez la page dans un instant.</p>}
+      {deposit === "cancel" && <p role="status" className="rounded-lg border border-slate-200 bg-white p-3">Paiement annulé, rien n&apos;a été débité</p>}
 
-      {deposit === "success" && !q.depositPaidAt && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-900">Paiement reçu, confirmation en cours. Rechargez la page dans un instant.</p>}
-      {deposit === "cancel" && <p role="status" className="rounded-lg bg-stone-100 p-3">Paiement annulé, rien n&apos;a été débité</p>}
-
-      <section className="card overflow-hidden p-0">
+      {/* Le devis présenté comme un document : en-tête émetteur, parties, lignes, totaux. */}
+      <article className="card overflow-hidden p-0">
+        <header className="flex flex-col gap-6 border-b border-slate-200 p-5 sm:p-8">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span aria-hidden className="grid size-11 place-items-center rounded-lg bg-slate-900 text-lg font-bold text-white">{q.organization.name.charAt(0)}</span>
+              <div>
+                <p className="font-semibold">{q.organization.name}</p>
+                <p className="text-sm text-slate-700">Devis</p>
+              </div>
+            </div>
+            <StatusBadge tone={quoteStatusTones[q.status]}>{quoteStatusLabels[q.status]}</StatusBadge>
+          </div>
+          <h1 className="text-2xl font-semibold sm:text-3xl">{q.title}</h1>
+          <dl className="grid grid-cols-2 gap-4 text-sm">
+            <div><dt className="text-slate-600">Client</dt><dd className="font-medium">{q.client.name}</dd></div>
+            <div><dt className="text-slate-600">Valable jusqu&apos;au</dt><dd className="font-medium tabular-nums">{date(q.validUntil)}</dd></div>
+          </dl>
+        </header>
         {/* Mobile : lignes empilées, sans défilement horizontal. */}
-        <ul className="divide-y divide-stone-100 text-sm tabular-nums sm:hidden">
+        <ul className="divide-y divide-slate-100 text-sm tabular-nums sm:hidden">
           {q.items.map((i, n) => (
             <li key={n} className="flex justify-between gap-4 p-4">
               <div>
-                <p className="text-base text-stone-900">{i.label}</p>
-                <p className="mt-1 text-stone-500">
+                <p className="text-base text-slate-900">{i.label}</p>
+                <p className="mt-1 text-slate-600">
                   {qty(i)} × {eur(i.unitPriceCents)} HT · TVA {pct(i.vatRateBp)}
                   {i.discountBp > 0 && ` · remise ${pct(i.discountBp)}`}
                 </p>
@@ -81,79 +85,88 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
             </li>
           ))}
         </ul>
-        <table className="hidden w-full text-sm sm:table">
-          <thead className="bg-stone-50 text-left text-stone-600">
-            <tr><th className="p-3 font-medium">Désignation</th><th className="p-3 text-right font-medium">Qté</th><th className="p-3 text-right font-medium">PU HT</th><th className="p-3 text-right font-medium">TVA</th><th className="p-3 text-right font-medium">Total HT</th></tr>
+        <table className="data-table hidden sm:table">
+          <thead>
+            <tr><th>Désignation</th><th className="num">Qté</th><th className="num">PU HT</th><th className="num">TVA</th><th className="num">Total HT</th></tr>
           </thead>
-          <tbody className="tabular-nums">
+          <tbody>
             {q.items.map((i, n) => (
-              <tr key={n} className="border-t border-stone-100">
-                <td className="p-3">{i.label}{i.discountBp > 0 && <span className="text-stone-500"> (remise {pct(i.discountBp)})</span>}</td>
-                <td className="p-3 text-right">{qty(i)}</td>
-                <td className="p-3 text-right">{eur(i.unitPriceCents)}</td>
-                <td className="p-3 text-right">{pct(i.vatRateBp)}</td>
-                <td className="p-3 text-right">{eur(i.totalHtCents ?? 0)}</td>
+              <tr key={n}>
+                <td>{i.label}{i.discountBp > 0 && <span className="text-slate-600"> (remise {pct(i.discountBp)})</span>}</td>
+                <td className="num">{qty(i)}</td>
+                <td className="num">{eur(i.unitPriceCents)}</td>
+                <td className="num">{pct(i.vatRateBp)}</td>
+                <td className="num">{eur(i.totalHtCents ?? 0)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <div className="border-t border-stone-200 bg-stone-50 p-4 sm:p-6">
-          <dl className="ml-auto grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm text-stone-600 tabular-nums">
-            {q.globalDiscountBp > 0 && (<><dt>Remise globale</dt><dd className="text-right">{pct(q.globalDiscountBp)}</dd></>)}
-            <dt>Total HT</dt><dd className="text-right">{eur(q.totalHtCents)}</dd>
-            <dt>TVA</dt><dd className="text-right">{eur(q.totalVatCents)}</dd>
-            <dt className="mt-3 self-baseline text-base font-medium text-stone-900">Total TTC</dt>
-            <dd className="mt-3 self-baseline text-right text-2xl font-semibold text-stone-900">{eur(q.totalTtcCents)}</dd>
-            <dt>Acompte ({pct(q.depositRateBp)})</dt><dd className="text-right font-medium text-stone-900">{eur(q.depositCents)}</dd>
+        <div className="border-t border-slate-200 bg-slate-50 p-5 sm:p-8">
+          <dl className="ml-auto grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm text-slate-700 tabular-nums [&_dd]:text-right">
+            {q.globalDiscountBp > 0 && (<><dt>Remise globale</dt><dd>{pct(q.globalDiscountBp)}</dd></>)}
+            <dt>Total HT</dt><dd>{eur(q.totalHtCents)}</dd>
+            <dt>TVA</dt><dd>{eur(q.totalVatCents)}</dd>
+            <div className="col-span-2 my-2 border-t border-slate-200" />
+            <dt className="self-baseline text-base font-semibold text-slate-950">Total TTC</dt>
+            <dd className="self-baseline text-2xl font-semibold text-slate-950">{eur(q.totalTtcCents)}</dd>
+            <dt>Acompte à la signature ({pct(q.depositRateBp)})</dt><dd className="font-semibold text-slate-950">{eur(q.depositCents)}</dd>
           </dl>
         </div>
-      </section>
+      </article>
 
       {q.status === "SENT" ? (
-        <section className="card flex flex-col gap-4 sm:p-6">
-          <h2 className="text-lg font-semibold">Signer le devis</h2>
+        <section className="card flex flex-col gap-5 border-brand-100 p-5 ring-4 ring-brand-50 sm:p-8">
           <div>
-            <label className="label" htmlFor="signerName">Nom et prénom du signataire</label>
-            <input id="signerName" className="input" autoComplete="name" value={signerName} onChange={(e) => setSignerName(e.target.value)} />
+            <h2 className="text-xl font-semibold">Bon pour accord</h2>
+            <p className="mt-1 text-sm text-slate-700">Signez en ligne en deux étapes. {q.depositCents > 0 && <>Vous pourrez ensuite régler l&apos;acompte de <span className="tabular-nums">{eur(q.depositCents)}</span>.</>}</p>
           </div>
-          <label className="flex items-start gap-3 text-sm text-stone-700">
-            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-stone-900" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            J&apos;accepte ce devis et le signe électroniquement. Ma signature est horodatée et a la même valeur qu&apos;une signature manuscrite.
+          <div>
+            <label className="label" htmlFor="signerName">1. Nom et prénom du signataire</label>
+            <input id="signerName" className="input min-h-12 text-lg" autoComplete="name" value={signerName} onChange={(e) => setSignerName(e.target.value)} />
+          </div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-4 text-sm text-slate-700 has-checked:border-brand-600 has-checked:bg-brand-50">
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-brand-600" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span><strong className="font-semibold text-slate-900">2. J&apos;accepte ce devis</strong> et le signe électroniquement. Ma signature est horodatée et a la même valeur qu&apos;une signature manuscrite.</span>
           </label>
-          <button className="btn btn-primary min-h-12" disabled={busy || !signerName.trim() || !consent} onClick={sign}>Signer le devis</button>
+          <button className="btn btn-primary btn-lg" aria-busy={busy} disabled={busy || !signerName.trim() || !consent} onClick={sign}>Signer le devis</button>
         </section>
       ) : (
         q.signedAt && (
-          <p className="card flex items-center gap-2">
-            <StatusDot tone="done" />
-            <span>Signé{q.signerName && <> par <strong className="font-medium">{q.signerName}</strong></>} le {date(q.signedAt)}</span>
-          </p>
+          // Un seul encart de suivi : signature puis acompte, dans l'ordre du parcours.
+          <section className="card p-0">
+            <h2 className="border-b border-slate-100 px-5 py-3 font-semibold sm:px-8">Suivi</h2>
+            <dl className="divide-y divide-slate-100 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 sm:px-8">
+                <dt><StatusBadge tone="violet">Devis signé</StatusBadge></dt>
+                <dd className="text-slate-700 tabular-nums">{q.signerName && <>par <strong className="font-medium text-slate-900">{q.signerName}</strong> </>}le {date(q.signedAt)}</dd>
+              </div>
+              {q.depositPaidAt && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 sm:px-8">
+                  <dt><StatusBadge tone="emerald">Acompte réglé</StatusBadge></dt>
+                  <dd className="text-slate-700 tabular-nums"><strong className="font-medium text-slate-900">{eur(q.depositCents)}</strong> le {date(q.depositPaidAt)}</dd>
+                </div>
+              )}
+            </dl>
+          </section>
         )
       )}
 
       {q.status === "SIGNED" && q.depositCents > 0 && (
-        <div className="flex flex-col gap-2">
-          <button className="btn btn-accent min-h-14 text-lg" disabled={busy} onClick={pay}>Payer l&apos;acompte de {eur(q.depositCents)}</button>
-          <p className="text-center text-sm text-stone-500">Paiement sécurisé par Stripe</p>
-        </div>
-      )}
-      {q.depositPaidAt && (
-        <p className="card flex items-center gap-2">
-          <StatusDot tone="done" />
-          Acompte réglé le {date(q.depositPaidAt)}, merci
-        </p>
+        <section className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div>
+            <h2 className="text-xl font-semibold">Acompte pour lancer le chantier</h2>
+            <p className="mt-1 text-3xl font-semibold tabular-nums">{eur(q.depositCents)}</p>
+            <p className="mt-1 text-sm text-slate-700">Paiement par carte, sécurisé par Stripe. Vos coordonnées bancaires ne transitent pas par l&apos;artisan.</p>
+          </div>
+          <button className="btn btn-accent btn-lg shrink-0" aria-busy={busy} disabled={busy} onClick={pay}>Payer l&apos;acompte</button>
+        </section>
       )}
       {message && <ErrorNote>{message}</ErrorNote>}
 
       {photos.length > 0 && (
         <section className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">Avancement du chantier</h2>
-          {(["BEFORE", "AFTER"] as const).map((type) => (
-            <div key={type}>
-              <h3 className="mb-2 text-sm font-medium text-stone-600">{type === "BEFORE" ? "Avant" : "Après"}</h3>
-              <PhotoGallery photos={photos.filter((p) => p.type === type)} />
-            </div>
-          ))}
+          <BeforeAfter photos={photos} />
         </section>
       )}
     </div>

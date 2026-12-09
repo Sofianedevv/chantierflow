@@ -8,12 +8,13 @@ export const metadata: Metadata = {
   title: "ChantierFlow",
   description: "Devis, chantiers et factures pour artisans",
 };
-export const viewport: Viewport = { themeColor: "#1c1917" };
+// cover : la barre basse terrain se cale sur les zones sûres (encoche, barre d'accueil iOS).
+export const viewport: Viewport = { themeColor: "#0f172a", viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="fr" className={`${geistSans.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-stone-50 text-stone-900">{children}</body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

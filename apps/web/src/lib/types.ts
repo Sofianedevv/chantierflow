@@ -39,6 +39,19 @@ export type Invoice = {
   lastReminderAt: string | null;
   quote: { title: string; client: Pick<Client, "id" | "name"> };
 };
+export type Organization = {
+  name: string;
+  legalForm: string | null;
+  siret: string | null;
+  vatNumber: string | null;
+  vatExempt: boolean;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  decennialInsurer: string | null;
+  decennialPolicyNumber: string | null;
+  decennialCoverageZone: string | null;
+};
 export type CatalogItem = { id: string; type: QuoteItemType; label: string; unitPriceCents: number; vatRateBp: number };
 export type ClientDetail = Required<Client> & { quotes: Quote[]; invoices: Invoice[] };
 export type Photo = { id: string; type: "BEFORE" | "AFTER"; caption: string | null; takenAt: string; url: string };

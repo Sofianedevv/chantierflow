@@ -6,7 +6,7 @@ import { ErrorNote, Loading, StatusBadge } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
 import { api, date, eur, pct } from "@/lib/api";
 import { quoteStatusLabels, quoteStatusTones } from "@/lib/labels";
-import type { Photo, Quote, QuoteItem } from "@/lib/types";
+import type { Organization, Photo, Quote, QuoteItem } from "@/lib/types";
 
 type PortalQuote = Omit<Quote, "client" | "items" | "clientId"> & {
   subtotalHtCents: number;
@@ -17,7 +17,7 @@ type PortalQuote = Omit<Quote, "client" | "items" | "clientId"> & {
   depositPaidAt: string | null;
   declinedAt: string | null;
   declineReason: string | null;
-  organization: { name: string; siret: string | null; phone: string | null; email: string | null; address: string | null };
+  organization: Organization;
   client: { name: string };
   items: QuoteItem[];
   interventions: { photos: Photo[] }[];
@@ -76,7 +76,8 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
             {org.address && <p className="flex items-start gap-2"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-slate-500" />{org.address}</p>}
             {org.phone && <a className="flex items-center gap-2 hover:text-slate-950" href={`tel:${org.phone.replace(/\s/g, "")}`}><Phone aria-hidden className="size-4 shrink-0 text-slate-500" />{org.phone}</a>}
             {org.email && <a className="flex items-center gap-2 break-all hover:text-slate-950" href={`mailto:${org.email}`}><Mail aria-hidden className="size-4 shrink-0 text-slate-500" />{org.email}</a>}
-            {org.siret && <p className="tabular-nums">SIRET {org.siret}</p>}
+            {(org.legalForm || org.siret) && <p className="tabular-nums">{[org.legalForm, org.siret && `SIRET ${org.siret}`].filter(Boolean).join(" · ")}</p>}
+            {org.vatNumber && <p className="tabular-nums">TVA intracommunautaire {org.vatNumber}</p>}
           </address>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <h1 className="text-2xl font-bold sm:text-3xl">{q.title}</h1>
@@ -129,6 +130,7 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
             {q.depositCents > 0 && (<><dt>Acompte à la signature ({pct(q.depositRateBp)})</dt><dd className="font-semibold text-slate-950">{eur(q.depositCents)}</dd></>)}
           </dl>
         </div>
+        <LegalFooter org={org} totalVatCents={q.totalVatCents} />
       </article>
 
       {q.status === "SENT" ? (
@@ -212,5 +214,23 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
         </section>
       )}
     </div>
+  );
+}
+
+/** Mentions légales du devis, identiques à celles du PDF : franchise de TVA et assurance décennale. */
+function LegalFooter({ org, totalVatCents }: { org: Organization; totalVatCents: number }) {
+  const vatExempt = org.vatExempt && totalVatCents === 0;
+  const decennial = org.decennialInsurer && org.decennialPolicyNumber;
+  if (!vatExempt && !decennial) return null;
+  return (
+    <footer className="flex flex-col gap-1 border-t border-slate-200 px-5 py-4 text-xs text-slate-600 sm:px-8">
+      {vatExempt && <p>TVA non applicable, art. 293 B du CGI.</p>}
+      {decennial && (
+        <p>
+          Assurance responsabilité civile décennale : {org.decennialInsurer}, contrat n° {org.decennialPolicyNumber}
+          {org.decennialCoverageZone && `, couverture géographique : ${org.decennialCoverageZone}`}.
+        </p>
+      )}
+    </footer>
   );
 }

@@ -32,5 +32,9 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm run build
+      # Parcours de démo : la base vierge doit accepter les migrations puis le seed (deux fois : il est idempotent).
+      - run: npm run db:deploy -w @chantierflow/api
+      - run: npm run db:seed -w @chantierflow/api && npm run db:seed -w @chantierflow/api
       # Base dédiée ci_test créée, migrée puis vidée par test/global-setup.ts (pas de seed nécessaire).
       - run: npm run test:e2e -w @chantierflow/api

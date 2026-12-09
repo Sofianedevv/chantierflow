@@ -121,6 +121,11 @@ export async function seedDemoOrganization(prisma: PrismaClient, disk: StorageDi
       phone: '04 72 00 12 34',
       email: 'contact@durand-plomberie.fr',
       address: '27 rue Paul Bert, 69003 Lyon',
+      legalForm: 'SARL',
+      vatNumber: 'FR94845123456',
+      decennialInsurer: 'Mutuelle Bâtiment Assurances',
+      decennialPolicyNumber: 'DEC-2026-458712',
+      decennialCoverageZone: 'France métropolitaine',
       users: {
         create: [
           { email: mail('marc.durand'), name: 'Marc Durand', role: 'OWNER', passwordHash },

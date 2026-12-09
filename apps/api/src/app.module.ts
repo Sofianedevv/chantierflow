@@ -12,6 +12,7 @@ import { FilesController } from './common/storage/files.controller.js';
 import { createStorageOptions } from './common/storage/storage.config.js';
 import { InterventionsModule } from './interventions/interventions.module.js';
 import { InvoicesModule } from './invoices/invoices.module.js';
+import { OrganizationModule } from './organization/organization.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { QuotesModule } from './quotes/quotes.module.js';
 import { TeamModule } from './team/team.module.js';
@@ -21,7 +22,7 @@ import { TeamModule } from './team/team.module.js';
     PrismaModule,
     StorageModule.forRootAsync({ useFactory: createStorageOptions }),
     AuthModule,
-    ClientsModule, TeamModule, InterventionsModule, QuotesModule, InvoicesModule, ClientPortalModule, CatalogModule,
+    ClientsModule, TeamModule, InterventionsModule, QuotesModule, InvoicesModule, ClientPortalModule, CatalogModule, OrganizationModule,
   ],
   controllers: [AppController, FilesController],
   providers: [AppService, { provide: APP_FILTER, useClass: AllExceptionsFilter }],

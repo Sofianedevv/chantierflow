@@ -43,7 +43,12 @@ const portalQuoteSelect = {
   depositPaidAt: true,
   declinedAt: true,
   declineReason: true,
-  organization: { select: { name: true, siret: true, phone: true, email: true, address: true } },
+  organization: {
+    select: {
+      name: true, siret: true, phone: true, email: true, address: true, legalForm: true, vatNumber: true, vatExempt: true,
+      decennialInsurer: true, decennialPolicyNumber: true, decennialCoverageZone: true,
+    },
+  },
   client: { select: { name: true } },
   items: {
     select: { type: true, label: true, quantityMilli: true, unitPriceCents: true, vatRateBp: true, discountBp: true, totalHtCents: true },

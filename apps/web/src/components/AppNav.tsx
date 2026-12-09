@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Contact, FileText, HardHat, LayoutDashboard, UsersRound, type LucideIcon } from "lucide-react";
+import { Building2, Contact, FileText, HardHat, LayoutDashboard, UsersRound, type LucideIcon } from "lucide-react";
 import type { AuthUser } from "@chantierflow/shared";
 import { LogoutButton } from "@/components/LogoutButton";
 import { StatusBadge } from "@/components/States";
@@ -15,6 +15,7 @@ const items: Item[] = [
   { href: "/terrain", label: "Chantiers terrain", short: "Chantiers", icon: HardHat },
   { href: "/dashboard/clients", label: "Clients", short: "Clients", icon: Contact, ownerOnly: true },
   { href: "/dashboard/team", label: "Équipe", short: "Équipe", icon: UsersRound, ownerOnly: true },
+  { href: "/dashboard/settings", label: "Entreprise", short: "Entreprise", icon: Building2, ownerOnly: true },
 ];
 
 /** Liens visibles pour l'utilisateur connecté, et celui de la page courante (plus long préfixe). */

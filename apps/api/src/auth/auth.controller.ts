@@ -1,6 +1,14 @@
-import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
-import { loginSchema, registerSchema, type AuthUser, type LoginInput, type RegisterInput } from '@chantierflow/shared';
+import {
+  acceptInvitationSchema,
+  loginSchema,
+  registerSchema,
+  type AcceptInvitationInput,
+  type AuthUser,
+  type LoginInput,
+  type RegisterInput,
+} from '@chantierflow/shared';
 import { CurrentUser, Public } from './auth.decorators.js';
 import { SESSION_COOKIE, SESSION_TTL_SECONDS } from './auth.constants.js';
 import { AuthService } from './auth.service.js';
@@ -31,6 +39,19 @@ export class AuthController {
   @HttpCode(200)
   async demo(@Res({ passthrough: true }) res: unknown) {
     return this.startSession(res, await this.auth.demo());
+  }
+
+  @Public()
+  @Get('invitations/:token')
+  invitation(@Param('token') token: string) {
+    return this.auth.invitation(token);
+  }
+
+  /** L'invité choisit son mot de passe et repart connecté. */
+  @Public()
+  @Post('invitations/:token/accept')
+  async acceptInvitation(@Param('token') token: string, @Body({ schema: acceptInvitationSchema }) body: AcceptInvitationInput, @Res({ passthrough: true }) res: unknown) {
+    return this.startSession(res, await this.auth.acceptInvitation(token, body));
   }
 
   @Public()

@@ -12,7 +12,7 @@ export interface PdfHeader {
 }
 
 // Les polices standard PDF sont en WinAnsi : Intl insère des espaces fines insécables (U+202F) absentes de ce jeu.
-const winAnsi = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ');
+export const winAnsi = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ');
 const eurFormat = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 export const eur = (cents: number) => winAnsi(eurFormat.format(cents / 100));
 const pct = (bp: number) => `${winAnsi((bp / 100).toLocaleString('fr-FR'))} %`;

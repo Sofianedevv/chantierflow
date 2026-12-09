@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
-/* Palette : neutres ardoise (slate) très contrastés pour le plein soleil, primaire bleu cobalt, ambre pour la capture terrain. */
+/* Palette : fond albâtre slate-50 (#F8FAFC), texte anthracite slate-900 (#0F172A), primaire bleu cobalt blue-600 (#2563EB), ambre chantier amber-600 (#D97706) pour le terrain. */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-jakarta);
   --color-brand-50: var(--color-blue-50);
   --color-brand-100: var(--color-blue-100);
-  --color-brand-600: var(--color-blue-700);
-  --color-brand-700: var(--color-blue-800);
-  --color-brand-900: var(--color-blue-950);
+  --color-brand-600: var(--color-blue-600);
+  --color-brand-700: var(--color-blue-700);
+  --color-brand-900: var(--color-blue-800);
 }
 
 @layer base {
   body {
-    @apply bg-slate-100 text-slate-900;
+    @apply bg-slate-50 text-slate-900;
   }
   h1, h2, h3 {
     @apply tracking-tight text-balance text-slate-950;

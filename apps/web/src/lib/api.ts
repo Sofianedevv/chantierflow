@@ -7,7 +7,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   });
   // Session expirée : rechargement complet vers la connexion (hors composant, pas de router ici).
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  if (res.status === 401 && !path.startsWith("/auth/")) window.location.href = "/";
+  if (res.status === 401 && !path.startsWith("/auth/")) window.location.href = "/login";
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
     throw new Error([body?.message ?? `Erreur ${res.status}`].flat().join(", "));

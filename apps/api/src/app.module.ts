@@ -4,6 +4,7 @@ import { StorageModule } from '@nestjs/storage';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
 import { ClientsModule } from './clients/clients.module.js';
 import { ClientPortalModule } from './client-portal/client-portal.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
@@ -20,7 +21,7 @@ import { TeamModule } from './team/team.module.js';
     PrismaModule,
     StorageModule.forRootAsync({ useFactory: createStorageOptions }),
     AuthModule,
-    ClientsModule, TeamModule, InterventionsModule, QuotesModule, InvoicesModule, ClientPortalModule,
+    ClientsModule, TeamModule, InterventionsModule, QuotesModule, InvoicesModule, ClientPortalModule, CatalogModule,
   ],
   controllers: [AppController, FilesController],
   providers: [AppService, { provide: APP_FILTER, useClass: AllExceptionsFilter }],

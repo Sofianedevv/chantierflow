@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import {
   changeQuoteStatusSchema,
   createQuoteSchema,
@@ -42,6 +42,17 @@ export class QuotesController {
   @Patch(':id')
   update(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: updateQuoteSchema }) body: UpdateQuoteInput) {
     return this.quotes.update(user.organizationId, id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.quotes.remove(user.organizationId, id);
+  }
+
+  @Post(':id/duplicate')
+  duplicate(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.quotes.duplicate(user.organizationId, id);
   }
 
   @Patch(':id/status')

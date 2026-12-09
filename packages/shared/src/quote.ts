@@ -30,13 +30,19 @@ export const updateQuoteSchema = quoteFieldsSchema
   .refine((v) => Object.keys(v).length > 0, { message: 'Aucun champ à modifier' });
 export type UpdateQuoteInput = z.infer<typeof updateQuoteSchema>;
 
-/** INVOICED passe uniquement par la conversion en facture, DEPOSIT_PAID par Stripe ou l'encaissement manuel. */
-export const changeQuoteStatusSchema = z.object({ status: quoteStatusSchema.exclude(['DRAFT', 'DEPOSIT_PAID', 'INVOICED']) });
+/**
+ * INVOICED passe uniquement par la conversion en facture, DEPOSIT_PAID par Stripe ou l'encaissement manuel,
+ * PAID par l'encaissement de la facture.
+ */
+export const changeQuoteStatusSchema = z.object({ status: quoteStatusSchema.exclude(['DRAFT', 'DEPOSIT_PAID', 'INVOICED', 'PAID']) });
 export type ChangeQuoteStatusInput = z.infer<typeof changeQuoteStatusSchema>;
 
-/** Numéro affiché d'une facture : FAC-<année d'émission>-<séquence de l'organisation sur 4 chiffres>. */
-export const formatInvoiceNumber = (number: number, issuedAt: Date): string =>
-  `FAC-${issuedAt.getFullYear()}-${String(number).padStart(4, '0')}`;
+export const invoiceKindSchema = z.enum(['INVOICE', 'CREDIT_NOTE']);
+export type InvoiceKind = z.infer<typeof invoiceKindSchema>;
+
+/** Numéro affiché : FAC-… (facture) ou AV-… (avoir, série distincte) - <année d'émission>-<séquence sur 4 chiffres>. */
+export const formatInvoiceNumber = (number: number, issuedAt: Date, kind: InvoiceKind = 'INVOICE'): string =>
+  `${kind === 'CREDIT_NOTE' ? 'AV' : 'FAC'}-${issuedAt.getFullYear()}-${String(number).padStart(4, '0')}`;
 
 /** Signature électronique simple depuis le portail client : le consentement explicite est obligatoire. */
 export const signQuoteSchema = z.object({
@@ -60,3 +66,7 @@ export const recordDepositSchema = z.object({
   reference: z.string().trim().max(120).optional(),
 });
 export type RecordDepositInput = z.infer<typeof recordDepositSchema>;
+
+/** Encaissement d'une facture : mêmes champs que l'acompte (mode, date, référence). */
+export const markInvoicePaidSchema = recordDepositSchema;
+export type MarkInvoicePaidInput = RecordDepositInput;

@@ -3,7 +3,7 @@ import PDFDocument from 'pdfkit';
 import type { CommercialDocumentSnapshot } from './commercial-document.js';
 
 export interface PdfHeader {
-  kind: 'Devis' | 'Facture';
+  kind: 'Devis' | 'Facture' | 'Avoir';
   reference: string;
   date: Date;
   status: string;
@@ -46,7 +46,7 @@ export function renderCommercialPdf(s: CommercialDocumentSnapshot, h: PdfHeader)
   doc.x = 300;
   doc.y = Math.max(doc.y, top + 60) + 10;
   doc.font('Helvetica-Bold').text('Client', { width: 245 }).font('Helvetica');
-  for (const line of [s.client.name, s.client.address, s.client.email, s.client.phone]) if (line) doc.text(line, { width: 245 });
+  for (const line of [s.client.name, s.client.siret && `SIRET ${s.client.siret}`, s.client.address, s.client.email, s.client.phone]) if (line) doc.text(line, { width: 245 });
 
   doc.x = 50;
   doc.moveDown(1.5).font('Helvetica-Bold').fontSize(11).text(`Objet : ${s.title}`).moveDown(0.5);

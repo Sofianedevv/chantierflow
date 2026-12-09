@@ -1,6 +1,6 @@
-import type { AuthUser, DepositMethod, QuoteItemType, QuoteStatus } from "@chantierflow/shared";
+import type { AuthUser, ClientType, DepositMethod, InvoiceKind, QuoteItemType, QuoteStatus } from "@chantierflow/shared";
 
-export type Client = { id: string; name: string; email?: string | null; phone?: string | null; address?: string | null };
+export type Client = { id: string; name: string; type?: ClientType; siret?: string | null; email?: string | null; phone?: string | null; address?: string | null };
 export type QuoteItem = { type: QuoteItemType; label: string; quantityMilli: number; unitPriceCents: number; vatRateBp: number; discountBp: number; totalHtCents?: number };
 export type Quote = {
   id: string;
@@ -21,14 +21,24 @@ export type Quote = {
 export type Invoice = {
   id: string;
   quoteId: string;
+  kind: InvoiceKind;
+  /** Avoir : la facture qu'il annule. */
+  creditedInvoiceId: string | null;
   reference: string;
-  status: "UNPAID" | "PAID";
+  status: "UNPAID" | "PAID" | "CANCELLED";
   totalTtcCents: number;
   amountDueCents: number;
   issuedAt: string;
   dueAt: string | null;
+  paidAt: string | null;
+  paymentMethod: DepositMethod | null;
+  paymentReference: string | null;
+  reminderCount: number;
+  lastReminderAt: string | null;
   quote: { title: string; client: Pick<Client, "id" | "name"> };
 };
+export type CatalogItem = { id: string; type: QuoteItemType; label: string; unitPriceCents: number; vatRateBp: number };
+export type ClientDetail = Required<Client> & { quotes: Quote[]; invoices: Invoice[] };
 export type Photo = { id: string; type: "BEFORE" | "AFTER"; caption: string | null; takenAt: string; url: string };
 export type Intervention = {
   id: string;

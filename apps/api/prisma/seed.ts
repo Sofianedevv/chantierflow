@@ -71,6 +71,31 @@ async function createQuote(
   });
 }
 
+/** Facture émise comme le ferait InvoicesService.convertFromQuote (numéro de séquence + snapshot figé). */
+async function createInvoice(
+  organizationId: string,
+  quote: { id: string; totalHtCents: number; totalVatCents: number; totalTtcCents: number },
+  data: { issuedAt: Date; dueAt: Date; paidAt?: Date; reminderCount?: number; lastReminderAt?: Date },
+) {
+  const { invoiceSequence } = await prisma.organization.update({ where: { id: organizationId }, data: { invoiceSequence: { increment: 1 } } });
+  return prisma.invoice.create({
+    data: {
+      organizationId,
+      quoteId: quote.id,
+      number: invoiceSequence,
+      status: data.paidAt ? 'PAID' : 'UNPAID',
+      paymentMethod: data.paidAt ? 'TRANSFER' : null,
+      totalHtCents: quote.totalHtCents,
+      totalVatCents: quote.totalVatCents,
+      totalTtcCents: quote.totalTtcCents,
+      depositPaidCents: 0,
+      amountDueCents: quote.totalTtcCents,
+      snapshot: buildSnapshot(await prisma.quote.findUniqueOrThrow({ where: { id: quote.id }, include: snapshotQuoteInclude })),
+      ...data,
+    },
+  });
+}
+
 async function main() {
   // Idempotent : la suppression de l'organisation cascade sur toutes ses données.
   await prisma.organization.deleteMany({ where: { siret: SIRET } });
@@ -92,7 +117,16 @@ async function main() {
     data: [
       { organizationId: org.id, name: 'Sophie Martin', email: 'sophie.martin@example.fr', phone: '06 12 34 56 78', address: '12 rue des Lilas, 69003 Lyon' },
       { organizationId: org.id, name: 'Jean Bernard', email: 'j.bernard@example.fr', phone: '06 98 76 54 32', address: '4 impasse du Moulin, 69500 Bron' },
-      { organizationId: org.id, name: 'SCI Les Tilleuls', email: 'gestion@sci-tilleuls.example.fr', phone: '04 78 00 11 22', address: '88 avenue Jean Jaurès, 69007 Lyon' },
+      { organizationId: org.id, type: 'COMPANY', siret: '41234567800021', name: 'SCI Les Tilleuls', email: 'gestion@sci-tilleuls.example.fr', phone: '04 78 00 11 22', address: '88 avenue Jean Jaurès, 69007 Lyon' },
+    ],
+  });
+
+  await prisma.serviceCatalogItem.createMany({
+    data: [
+      { organizationId: org.id, type: 'LABOR', label: 'Déplacement', unitPriceCents: 4_500, vatRateBp: 1000 },
+      { organizationId: org.id, type: 'LABOR', label: 'Main d’œuvre plomberie (heure)', unitPriceCents: 5_500, vatRateBp: 1000 },
+      { organizationId: org.id, type: 'MATERIAL', label: 'Groupe de sécurité chauffe-eau', unitPriceCents: 4_890, vatRateBp: 1000 },
+      { organizationId: org.id, type: 'MATERIAL', label: 'Isolant calorifuge tuyauterie (ml)', unitPriceCents: 1_250, vatRateBp: 550 },
     ],
   });
 
@@ -107,6 +141,18 @@ async function main() {
     { type: 'LABOR', label: 'Recherche de fuite non destructive', quantityMilli: 1000, unitPriceCents: 39_000, vatRateBp: 2000 },
     { type: 'LABOR', label: 'Déplacement', quantityMilli: 1000, unitPriceCents: 4_500, vatRateBp: 2000 },
   ], { depositRateBp: 0 });
+
+  // Envoyé : rénovation énergétique à 5,5 %
+  await createQuote(org.id, martin.id, 'Calorifugeage du réseau de chauffage', ['SENT'], [
+    { type: 'MATERIAL', label: 'Isolant calorifuge tuyauterie (ml)', quantityMilli: 35_000, unitPriceCents: 1_250, vatRateBp: 550 },
+    { type: 'LABOR', label: 'Pose de l’isolant', quantityMilli: 4000, unitPriceCents: 5_500, vatRateBp: 550 },
+  ]);
+
+  // Refusé par le client
+  await createQuote(org.id, bernard.id, 'Adoucisseur d’eau', ['SENT', 'DECLINED'], [
+    { type: 'MATERIAL', label: 'Adoucisseur 20 L', quantityMilli: 1000, unitPriceCents: 89_000, vatRateBp: 1000 },
+    { type: 'LABOR', label: 'Pose et mise en service', quantityMilli: 1000, unitPriceCents: 25_000, vatRateBp: 1000 },
+  ]);
 
   // Signé, acompte attendu
   await createQuote(org.id, sci.id, 'Mise aux normes chaufferie', ['SENT', 'SIGNED'], [
@@ -146,27 +192,14 @@ async function main() {
     { type: 'LABOR', label: 'Débouchage haute pression', quantityMilli: 1000, unitPriceCents: 18_000, vatRateBp: 1000 },
   ], { depositRateBp: 0 });
 
-  const { invoiceSequence } = await prisma.organization.update({
-    where: { id: org.id },
-    data: { invoiceSequence: { increment: 1 } },
-  });
-  await prisma.invoice.create({
-    data: {
-      organizationId: org.id,
-      quoteId: paid.id,
-      number: invoiceSequence,
-      status: 'PAID',
-      totalHtCents: paid.totalHtCents,
-      totalVatCents: paid.totalVatCents,
-      totalTtcCents: paid.totalTtcCents,
-      depositPaidCents: 0,
-      amountDueCents: paid.totalTtcCents,
-      snapshot: buildSnapshot(await prisma.quote.findUniqueOrThrow({ where: { id: paid.id }, include: snapshotQuoteInclude })),
-      issuedAt: days(-8),
-      dueAt: days(22),
-      paidAt: days(-2),
-    },
-  });
+  await createInvoice(org.id, paid, { issuedAt: days(-8), dueAt: days(22), paidAt: days(-2) });
+
+  // Facturé, échéance dépassée, déjà relancé une fois
+  const overdue = await createQuote(org.id, sci.id, 'Remplacement colonne d’eau froide', ['SENT', 'SIGNED', 'INVOICED'], [
+    { type: 'MATERIAL', label: 'Tube multicouche 26 mm (ml)', quantityMilli: 18_000, unitPriceCents: 950, vatRateBp: 2000 },
+    { type: 'LABOR', label: 'Dépose et pose', quantityMilli: 6000, unitPriceCents: 5_500, vatRateBp: 2000 },
+  ], { depositRateBp: 0 });
+  await createInvoice(org.id, overdue, { issuedAt: days(-40), dueAt: days(-10), reminderCount: 1, lastReminderAt: days(-3) });
 
   console.log(`Seed OK : ${org.name}. Comptes marc.durand@… (OWNER) et lucas.petit@… (COLLABORATOR), mot de passe « ${PASSWORD} ».`);
 }

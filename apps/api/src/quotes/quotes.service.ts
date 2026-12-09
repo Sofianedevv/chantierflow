@@ -25,6 +25,8 @@ export const quoteStatusLabels: Record<QuoteStatus, string> = {
   IN_PROGRESS: 'Chantier en cours',
   INVOICED: 'Facturé',
   PAID: 'Payé',
+  DECLINED: 'Refusé',
+  CANCELLED: 'Annulé',
 };
 
 const statusTimestamps: Partial<Record<QuoteStatus, 'sentAt' | 'signedAt'>> = {
@@ -171,6 +173,26 @@ export class QuotesService {
     // Perdu contre un webhook Stripe ou un double clic : l'acompte est bien enregistré, c'est le résultat attendu.
     if (!count && !current.depositPaidAt) throw new ConflictException('Le devis a été modifié entre-temps, réessayez');
     return current;
+  }
+
+  /** Copie un devis (quel que soit son statut) en nouveau brouillon, sans date de validité ni trace de cycle de vie. */
+  async duplicate(organizationId: string, id: string) {
+    const source = await this.get(organizationId, id);
+    return this.create(organizationId, {
+      clientId: source.clientId,
+      title: `${source.title} (copie)`.slice(0, 200),
+      globalDiscountBp: source.globalDiscountBp,
+      depositRateBp: source.depositRateBp,
+      items: source.items,
+    });
+  }
+
+  /** Seul un brouillon se supprime : un devis envoyé reste tracé (refusé ou annulé). */
+  async remove(organizationId: string, id: string) {
+    const { count } = await this.prisma.quote.deleteMany({ where: { id, organizationId, status: 'DRAFT' } });
+    if (count) return;
+    await this.get(organizationId, id); // 404 s'il n'existe pas
+    throw new ConflictException('Seul un devis en brouillon peut être supprimé ; annulez-le plutôt');
   }
 
   async pdf(organizationId: string, id: string) {

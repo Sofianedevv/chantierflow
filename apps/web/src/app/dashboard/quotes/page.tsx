@@ -1,60 +1,12 @@
 "use client";
 import { useState } from "react";
-import { FileDown } from "lucide-react";
 import { quoteStatusSchema, type QuoteStatus } from "@chantierflow/shared";
+import { InvoiceTable } from "@/components/InvoiceTable";
 import { NewQuoteButton, QuoteTable } from "@/components/QuoteTable";
-import { Empty, ErrorNote, Loading, StatusBadge } from "@/components/States";
+import { Empty, ErrorNote, Loading } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
-import { date, eur } from "@/lib/api";
-import { invoiceStatusLabels, invoiceStatusTones, quoteStatusLabels } from "@/lib/labels";
+import { quoteStatusLabels } from "@/lib/labels";
 import type { Invoice, Quote } from "@/lib/types";
-
-function Invoices({ invoices }: { invoices: Invoice[] }) {
-  if (!invoices.length) return <Empty title="Aucune facture émise"><p className="text-sm text-slate-600">Convertissez un chantier en cours depuis sa fiche devis</p></Empty>;
-  return (
-    <div className="card overflow-hidden p-0">
-      <ul className="divide-y divide-slate-100 md:hidden">
-        {invoices.map((i) => (
-          <li key={i.id} className="flex items-center gap-3 p-4">
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <span className="flex items-start justify-between gap-3">
-                <span className="font-semibold tabular-nums">{i.reference}</span>
-                <span className="shrink-0 font-semibold tabular-nums">{eur(i.totalTtcCents)}</span>
-              </span>
-              <span className="flex items-center justify-between gap-3 text-sm text-slate-600">
-                <span className="truncate">{i.quote.client.name}</span>
-                <StatusBadge tone={invoiceStatusTones[i.status]}>{invoiceStatusLabels[i.status]}</StatusBadge>
-              </span>
-            </div>
-            <a className="btn min-h-11 px-3" href={`/api/invoices/${i.id}/pdf`} download aria-label={`PDF de la facture ${i.reference}`}><FileDown className="size-5" /></a>
-          </li>
-        ))}
-      </ul>
-      <table className="data-table hidden md:table">
-        <thead>
-          <tr><th>Facture</th><th>Chantier</th><th>Statut</th><th>Échéance</th><th className="num">Reste dû</th><th className="num">Total TTC</th><th className="w-16"><span className="sr-only">Actions</span></th></tr>
-        </thead>
-        <tbody>
-          {invoices.map((i) => (
-            <tr key={i.id} className="transition-colors hover:bg-slate-50/80">
-              <td className="font-semibold whitespace-nowrap text-slate-950 tabular-nums">{i.reference}</td>
-              <td className="text-slate-600">{i.quote.title} · {i.quote.client.name}</td>
-              <td><StatusBadge tone={invoiceStatusTones[i.status]}>{invoiceStatusLabels[i.status]}</StatusBadge></td>
-              <td className="text-slate-600 tabular-nums">{date(i.dueAt)}</td>
-              <td className="num">{i.status === "PAID" ? "—" : eur(i.amountDueCents)}</td>
-              <td className="num font-semibold text-slate-950">{eur(i.totalTtcCents)}</td>
-              <td className="py-1.5 text-right">
-                <a className="inline-grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-950" href={`/api/invoices/${i.id}/pdf`} download aria-label={`PDF de la facture ${i.reference}`} title="PDF de la facture">
-                  <FileDown className="size-4.5" />
-                </a>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 export default function QuotesPage() {
   const { data: quotes, error } = useApi<Quote[]>("/quotes");
@@ -97,7 +49,7 @@ export default function QuotesPage() {
       {invoices && (
         <section className="flex flex-col gap-4">
           <h2 className="text-lg font-bold">Factures <span className="font-medium text-slate-500 tabular-nums">{invoices.length}</span></h2>
-          <Invoices invoices={invoices} />
+          <InvoiceTable invoices={invoices} />
         </section>
       )}
     </div>

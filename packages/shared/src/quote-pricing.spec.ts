@@ -42,6 +42,29 @@ describe('computeQuoteTotals', () => {
     });
   });
 
+  it('TVA 5,5 % (rénovation énergétique) arrondie par taux, et 0 % (autoliquidation) sans TVA', () => {
+    const t = computeQuoteTotals({
+      items: [
+        // 3 × 333,33 € = 999,99 € ; 5,5 % = 54,99945 € -> 55,00 €
+        item({ type: 'MATERIAL', label: 'Isolant', quantityMilli: 3000, unitPriceCents: 33_333, vatRateBp: 550 }),
+        item({ label: 'Pose en sous-traitance', unitPriceCents: 50_000, vatRateBp: 0 }),
+      ],
+      depositRateBp: 3000,
+    });
+    expect(t.vatBreakdown).toEqual([
+      { vatRateBp: 0, baseCents: 50_000, vatCents: 0 },
+      { vatRateBp: 550, baseCents: 99_999, vatCents: 5500 },
+    ]);
+    expect(t).toMatchObject({ totalHtCents: 149_999, totalVatCents: 5500, totalTtcCents: 155_499, depositCents: 46_650 });
+  });
+
+  it('5,5 % avec remise globale : la base réduite est arrondie avant la TVA', () => {
+    const t = computeQuoteTotals({ items: [item({ unitPriceCents: 10_001, vatRateBp: 550 })], globalDiscountBp: 500 });
+    // 100,01 € - 5 % (5,0005 -> 5,00) = 95,01 € ; TVA 5,5 % = 5,22555 -> 5,23 €
+    expect(t.vatBreakdown).toEqual([{ vatRateBp: 550, baseCents: 9501, vatCents: 523 }]);
+    expect(t.totalTtcCents).toBe(10_024);
+  });
+
   it('multi-TVA 10 % / 20 % avec ventilation triée par taux', () => {
     const t = computeQuoteTotals({
       items: [
@@ -145,6 +168,7 @@ describe('computeQuoteTotals', () => {
     ['prix décimal', { items: [item({ unitPriceCents: 10.5 })] }],
     ['prix négatif', { items: [item({ unitPriceCents: -1 })] }],
     ['TVA > 100 %', { items: [item({ vatRateBp: 10_001 })] }],
+    ['TVA hors barème (7 %)', { items: [item({ vatRateBp: 700 })] }],
     ['remise > 100 %', { items: [item({})], globalDiscountBp: 10_001 }],
     ['libellé vide', { items: [item({ label: '  ' })] }],
   ])('refuse une entrée invalide : %s', (_, input) => {

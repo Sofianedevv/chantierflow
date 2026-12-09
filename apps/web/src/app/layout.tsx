@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Devis, chantiers et factures pour artisans",
 };
 // cover : la barre basse terrain se cale sur les zones sûres (encoche, barre d'accueil iOS).
-export const viewport: Viewport = { themeColor: "#0f172a", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#f8fafc", viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

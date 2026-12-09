@@ -1,4 +1,5 @@
 import type { InterventionStatus, QuoteStatus } from "@chantierflow/shared";
+import type { Invoice } from "@/lib/types";
 
 export const quoteStatusLabels: Record<QuoteStatus, string> = {
   DRAFT: "Brouillon",
@@ -23,3 +24,5 @@ export const quoteStatusTones: Record<QuoteStatus, Tone> = {
   PAID: "emerald",
 };
 export const interventionStatusTones: Record<InterventionStatus, Tone> = { SCHEDULED: "slate", IN_PROGRESS: "amber", DONE: "emerald" };
+export const invoiceStatusLabels: Record<Invoice["status"], string> = { UNPAID: "À encaisser", PAID: "Payée" };
+export const invoiceStatusTones: Record<Invoice["status"], Tone> = { UNPAID: "amber", PAID: "emerald" };

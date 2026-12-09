@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { ArrowLeft, Camera, MapPin, Navigation, Phone } from "lucide-react";
 import { use, useState } from "react";
 import { interventionStatusOf, interventionStatusSchema, MAX_PHOTO_BYTES, type InterventionStatus } from "@chantierflow/shared";
 import { BeforeAfter } from "@/components/PhotoGallery";
@@ -52,20 +53,20 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
   const current = interventionStatusOf(it);
 
   return (
-    // --dock : barre basse + barre de statut, pour que les toasts restent au-dessus.
-    <div className="flex flex-col gap-8 pb-20 [--dock:calc(9rem+env(safe-area-inset-bottom))]">
+    // --dock : barre basse (mobile) + barre de statut, pour que les toasts restent au-dessus.
+    <div className="flex flex-col gap-8 pb-20 [--dock:calc(9rem+env(safe-area-inset-bottom))] md:[--dock:5rem]">
       <section className="flex flex-col gap-1">
-        <Link href="/terrain" className="-ml-2 inline-flex min-h-11 items-center self-start px-2 text-sm text-slate-700">← Mes chantiers</Link>
+        <Link href="/terrain" className="-ml-2 inline-flex min-h-11 items-center gap-1.5 self-start px-2 text-sm font-medium text-slate-600"><ArrowLeft className="size-4" /> Mes chantiers</Link>
         <p><StatusBadge tone={interventionStatusTones[current]}>{interventionStatusLabels[current]}</StatusBadge></p>
-        <h1 className="mt-2 text-2xl font-semibold leading-tight">{it.quote?.title ?? "Intervention"}</h1>
-        <p className="text-slate-700">{it.client.name}</p>
-        {it.client.address && <p className="text-slate-700">{it.client.address}</p>}
+        <h1 className="mt-2 text-2xl font-bold leading-tight">{it.quote?.title ?? "Intervention"}</h1>
+        <p className="font-medium text-slate-700">{it.client.name}</p>
+        {it.client.address && <p className="flex items-start gap-1.5 text-slate-600"><MapPin className="mt-0.5 size-4 shrink-0" />{it.client.address}</p>}
         {(it.client.address || it.client.phone) && (
           <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
             {it.client.address && (
-              <a className="btn min-h-12" href={`https://maps.google.com/?q=${encodeURIComponent(it.client.address)}`} target="_blank" rel="noreferrer">Itinéraire</a>
+              <a className="btn min-h-12" href={`https://maps.google.com/?q=${encodeURIComponent(it.client.address)}`} target="_blank" rel="noreferrer"><Navigation className="size-5" /> Itinéraire</a>
             )}
-            {it.client.phone && <a className="btn min-h-12" href={`tel:${it.client.phone.replace(/\s/g, "")}`}>Appeler</a>}
+            {it.client.phone && <a className="btn min-h-12" href={`tel:${it.client.phone.replace(/\s/g, "")}`}><Phone className="size-5" /> Appeler</a>}
           </div>
         )}
         {/* Présent uniquement pour un OWNER : l'API ne renvoie aucun montant à un COLLABORATOR. */}
@@ -80,6 +81,7 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
         photos={it.photos ?? []}
         action={(type) => (
           <label className={`btn btn-accent min-h-14 text-base ${busy ? "pointer-events-none opacity-50" : ""}`} aria-busy={busy === type + "-photo"}>
+            {busy !== type + "-photo" && <Camera className="size-5" />}
             {busy === type + "-photo" ? "Envoi…" : `Photo ${type === "BEFORE" ? "avant" : "après"}`}
             <input
               type="file"
@@ -97,7 +99,7 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
       />
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Notes terrain</h2>
+        <h2 className="text-lg font-bold">Notes terrain</h2>
         {it.notes && <p className="card whitespace-pre-line">{it.notes}</p>}
         <label className="sr-only" htmlFor="note">Nouvelle note</label>
         <textarea id="note" rows={3} className="input py-2 text-base" placeholder="Fuite repérée sous l'évier…" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -107,7 +109,7 @@ export function InterventionField({ params }: { params: Promise<{ id: string }> 
       </section>
 
       {/* Statut fixé juste au-dessus de la barre basse : un seul geste du pouce, où que l'on soit dans la page. */}
-      <section aria-label="Statut de l'intervention" className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 border-t border-slate-200 bg-slate-50/95 backdrop-blur">
+      <section aria-label="Statut de l'intervention" className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 border-t border-slate-200 bg-white/95 backdrop-blur md:bottom-0 md:left-60">
         <div className="mx-auto grid max-w-xl grid-cols-3 gap-2 px-4 py-2">
           {interventionStatusSchema.options.map((s) => (
             <button

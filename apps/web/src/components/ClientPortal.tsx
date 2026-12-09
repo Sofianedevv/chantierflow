@@ -1,4 +1,5 @@
 "use client";
+import { Camera, CircleCheck, CreditCard, FileText, Lock, Signature } from "lucide-react";
 import { use, useState } from "react";
 import { BeforeAfter } from "@/components/PhotoGallery";
 import { ErrorNote, Loading, StatusBadge } from "@/components/States";
@@ -56,18 +57,18 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
         <header className="flex flex-col gap-6 border-b border-slate-200 p-5 sm:p-8">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span aria-hidden className="grid size-11 place-items-center rounded-lg bg-slate-900 text-lg font-bold text-white">{q.organization.name.charAt(0)}</span>
+              <span aria-hidden className="grid size-12 place-items-center rounded-xl bg-brand-600 text-xl font-bold text-white">{q.organization.name.charAt(0)}</span>
               <div>
-                <p className="font-semibold">{q.organization.name}</p>
-                <p className="text-sm text-slate-700">Devis</p>
+                <p className="text-lg font-bold text-slate-950">{q.organization.name}</p>
+                <p className="flex items-center gap-1.5 text-sm text-slate-600"><FileText className="size-4" /> Devis</p>
               </div>
             </div>
             <StatusBadge tone={quoteStatusTones[q.status]}>{quoteStatusLabels[q.status]}</StatusBadge>
           </div>
-          <h1 className="text-2xl font-semibold sm:text-3xl">{q.title}</h1>
-          <dl className="grid grid-cols-2 gap-4 text-sm">
-            <div><dt className="text-slate-600">Client</dt><dd className="font-medium">{q.client.name}</dd></div>
-            <div><dt className="text-slate-600">Valable jusqu&apos;au</dt><dd className="font-medium tabular-nums">{date(q.validUntil)}</dd></div>
+          <h1 className="text-2xl font-bold sm:text-3xl">{q.title}</h1>
+          <dl className="grid grid-cols-2 gap-4 rounded-lg bg-slate-50 p-4 text-sm">
+            <div><dt className="text-slate-500">Client</dt><dd className="font-semibold text-slate-950">{q.client.name}</dd></div>
+            <div><dt className="text-slate-500">Valable jusqu&apos;au</dt><dd className="font-semibold text-slate-950 tabular-nums">{date(q.validUntil)}</dd></div>
           </dl>
         </header>
         {/* Mobile : lignes empilées, sans défilement horizontal. */}
@@ -108,8 +109,8 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
             <dt>TVA</dt><dd>{eur(q.totalVatCents)}</dd>
             <div className="col-span-2 my-2 border-t border-slate-200" />
             <dt className="self-baseline text-base font-semibold text-slate-950">Total TTC</dt>
-            <dd className="self-baseline text-2xl font-semibold text-slate-950">{eur(q.totalTtcCents)}</dd>
-            <dt>Acompte à la signature ({pct(q.depositRateBp)})</dt><dd className="font-semibold text-slate-950">{eur(q.depositCents)}</dd>
+            <dd className="self-baseline text-2xl font-bold tracking-tight text-slate-950">{eur(q.totalTtcCents)}</dd>
+            {q.depositCents > 0 && (<><dt>Acompte à la signature ({pct(q.depositRateBp)})</dt><dd className="font-semibold text-slate-950">{eur(q.depositCents)}</dd></>)}
           </dl>
         </div>
       </article>
@@ -117,24 +118,29 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
       {q.status === "SENT" ? (
         <section className="card flex flex-col gap-5 border-brand-100 p-5 ring-4 ring-brand-50 sm:p-8">
           <div>
-            <h2 className="text-xl font-semibold">Bon pour accord</h2>
+            <h2 className="flex items-center gap-2 text-xl font-bold"><Signature className="size-5 text-brand-600" /> Bon pour accord</h2>
             <p className="mt-1 text-sm text-slate-700">Signez en ligne en deux étapes. {q.depositCents > 0 && <>Vous pourrez ensuite régler l&apos;acompte de <span className="tabular-nums">{eur(q.depositCents)}</span>.</>}</p>
           </div>
           <div>
             <label className="label" htmlFor="signerName">1. Nom et prénom du signataire</label>
-            <input id="signerName" className="input min-h-12 text-lg" autoComplete="name" value={signerName} onChange={(e) => setSignerName(e.target.value)} />
+            <input id="signerName" className="input min-h-14 text-lg" autoComplete="name" enterKeyHint="done" value={signerName} onChange={(e) => setSignerName(e.target.value)} />
+            {/* Aperçu de la signature : rend visible ce qui sera horodaté. */}
+            <div aria-hidden className="mt-3 flex min-h-24 flex-col justify-end rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-4 pt-3 pb-2">
+              <p className={`truncate font-[cursive] text-3xl ${signerName.trim() ? "text-slate-950" : "text-slate-400"}`}>{signerName.trim() || "Votre signature"}</p>
+              <p className="mt-1 border-t border-slate-300 pt-1 text-xs text-slate-500">Signature électronique · {new Date().toLocaleDateString("fr-FR")}</p>
+            </div>
           </div>
           <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-4 text-sm text-slate-700 has-checked:border-brand-600 has-checked:bg-brand-50">
             <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-brand-600" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span><strong className="font-semibold text-slate-900">2. J&apos;accepte ce devis</strong> et le signe électroniquement. Ma signature est horodatée et a la même valeur qu&apos;une signature manuscrite.</span>
           </label>
-          <button className="btn btn-primary btn-lg" aria-busy={busy} disabled={busy || !signerName.trim() || !consent} onClick={sign}>Signer le devis</button>
+          <button className="btn btn-primary btn-lg" aria-busy={busy} disabled={busy || !signerName.trim() || !consent} onClick={sign}><Signature className="size-5" /> Signer le devis</button>
         </section>
       ) : (
         q.signedAt && (
           // Un seul encart de suivi : signature puis acompte, dans l'ordre du parcours.
           <section className="card p-0">
-            <h2 className="border-b border-slate-100 px-5 py-3 font-semibold sm:px-8">Suivi</h2>
+            <h2 className="flex items-center gap-2 border-b border-slate-100 px-5 py-3 font-bold sm:px-8"><CircleCheck className="size-4.5 text-emerald-600" /> Suivi</h2>
             <dl className="divide-y divide-slate-100 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 sm:px-8">
                 <dt><StatusBadge tone="violet">Devis signé</StatusBadge></dt>
@@ -152,20 +158,20 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
       )}
 
       {q.status === "SIGNED" && q.depositCents > 0 && (
-        <section className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <section className="card flex flex-col gap-5 border-brand-100 p-5 ring-4 ring-brand-50 sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div>
-            <h2 className="text-xl font-semibold">Acompte pour lancer le chantier</h2>
-            <p className="mt-1 text-3xl font-semibold tabular-nums">{eur(q.depositCents)}</p>
-            <p className="mt-1 text-sm text-slate-700">Paiement par carte, sécurisé par Stripe. Vos coordonnées bancaires ne transitent pas par l&apos;artisan.</p>
+            <h2 className="text-xl font-bold">Acompte pour lancer le chantier</h2>
+            <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{eur(q.depositCents)}</p>
+            <p className="mt-2 flex items-start gap-1.5 text-sm text-slate-600"><Lock className="mt-0.5 size-4 shrink-0" /> Paiement par carte sécurisé par Stripe. Vos coordonnées bancaires ne transitent pas par l&apos;artisan.</p>
           </div>
-          <button className="btn btn-accent btn-lg shrink-0" aria-busy={busy} disabled={busy} onClick={pay}>Payer l&apos;acompte</button>
+          <button className="btn btn-primary btn-lg shrink-0" aria-busy={busy} disabled={busy} onClick={pay}><CreditCard className="size-5" /> Payer l&apos;acompte</button>
         </section>
       )}
       {message && <ErrorNote>{message}</ErrorNote>}
 
       {photos.length > 0 && (
         <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">Avancement du chantier</h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold"><Camera className="size-5 text-amber-600" /> Avancement du chantier</h2>
           <BeforeAfter photos={photos} />
         </section>
       )}

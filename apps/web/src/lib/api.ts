@@ -17,5 +17,6 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
 
 const euro = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 export const eur = (cents: number) => euro.format(cents / 100);
-export const pct = (bp: number) => `${bp / 100} %`;
+// Espace insécable : « 30 % » ne se coupe jamais en fin de ligne.
+export const pct = (bp: number) => `${bp / 100}\u00a0%`;
 export const date = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString("fr-FR") : "—");

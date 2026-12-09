@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { use } from "react";
 import { QuoteActions, QuoteEditor } from "@/components/QuoteEditor";
 import { ErrorNote, Loading, StatusBadge } from "@/components/States";
@@ -14,19 +15,16 @@ export function QuoteDetail({ params }: { params: Promise<{ id: string }> }) {
   if (!quote) return <Loading />;
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <Link href="/dashboard" className="text-sm text-slate-700 transition-colors hover:text-slate-900">← Tableau de bord</Link>
-          <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">{quote.title}</h1>
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-slate-700">
-            <StatusBadge tone={quoteStatusTones[quote.status]}>{quoteStatusLabels[quote.status]}</StatusBadge>
-            {quote.client.name}
-          </p>
-        </div>
-        <QuoteActions quote={quote} onChange={reload} />
+      <header>
+        <Link href="/dashboard/quotes" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950"><ArrowLeft className="size-4" /> Devis &amp; Factures</Link>
+        <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{quote.title}</h1>
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-slate-600">
+          <StatusBadge tone={quoteStatusTones[quote.status]}>{quoteStatusLabels[quote.status]}</StatusBadge>
+          {quote.client.name}
+        </p>
       </header>
       {/* key : le formulaire repart des valeurs enregistrées après chaque rechargement */}
-      <QuoteEditor key={JSON.stringify(quote)} quote={quote} onChange={reload} />
+      <QuoteEditor key={JSON.stringify(quote)} quote={quote} onChange={reload} actions={<QuoteActions quote={quote} onChange={reload} />} />
     </div>
   );
 }

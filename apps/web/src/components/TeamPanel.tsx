@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { createCollaboratorSchema, type AuthUser, type CreateCollaboratorInput } from "@chantierflow/shared";
+import { Loading } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 
@@ -26,7 +27,8 @@ export function TeamPanel() {
     <section className="grid gap-6 lg:grid-cols-2">
       <div>
         <h2 className="mb-3 text-lg font-semibold">Équipe</h2>
-        <ul className="card divide-y divide-stone-100 p-0">
+        {!team && <Loading rows={2} />}
+        <ul className={`card divide-y divide-stone-100 p-0 ${team ? "" : "hidden"}`}>
           {team?.map((u) => (
             <li key={u.id} className="flex items-center justify-between px-4 py-3">
               <span>
@@ -39,7 +41,7 @@ export function TeamPanel() {
       </div>
       <form onSubmit={invite} className="card flex flex-col gap-3" noValidate>
         <h2 className="text-lg font-semibold">Inviter un collaborateur</h2>
-        <p className="text-sm text-stone-500">Il accède à la vue terrain, sans aucun montant.</p>
+        <p className="text-sm text-stone-500">Accès à la vue terrain uniquement, sans aucun montant</p>
         {(["name", "email", "password"] as const).map((field) => (
           <div key={field}>
             <label className="label" htmlFor={`team-${field}`}>{{ name: "Nom", email: "Email", password: "Mot de passe provisoire" }[field]}</label>

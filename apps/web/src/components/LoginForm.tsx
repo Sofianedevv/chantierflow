@@ -17,7 +17,7 @@ export function LoginForm() {
   return (
     <div className="flex flex-col gap-6">
       <button type="button" className="btn btn-accent min-h-14 text-lg" onClick={() => run(api<AuthUser>("/auth/demo", { method: "POST" }))}>
-        Connexion Démo (1 clic)
+        Essayer la démo
       </button>
       <div className="flex items-center gap-3 text-sm text-stone-500">
         <span className="h-px flex-1 bg-stone-200" /> ou avec votre compte <span className="h-px flex-1 bg-stone-200" />

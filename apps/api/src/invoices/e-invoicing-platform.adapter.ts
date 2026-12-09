@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { EInvoiceStatus } from '@chantierflow/shared';
 import { Injectable, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 
 export interface EInvoiceSubmission {
@@ -15,7 +16,13 @@ export interface EInvoiceSubmission {
 export interface EInvoiceReceipt {
   /** Identifiant de flux attribué par la plateforme (accusé de dépôt). */
   flowId: string;
-  status: 'SUBMITTED' | 'ACCEPTED';
+  status: EInvoiceStatus;
+}
+
+/** Statut du cycle de vie relevé sur la plateforme, avec le motif d'un refus ou d'une erreur. */
+export interface EInvoiceUpdate {
+  status: EInvoiceStatus;
+  reason: string | null;
 }
 
 /**
@@ -24,6 +31,8 @@ export interface EInvoiceReceipt {
  */
 export abstract class EInvoicingPlatformAdapter {
   abstract submit(submission: EInvoiceSubmission): Promise<EInvoiceReceipt>;
+  /** Statut courant d'un flux déposé, ou null s'il est inconnu ; absent si la plateforme n'a pas de suivi (démo). */
+  status?(flowId: string): Promise<EInvoiceUpdate | null>;
 }
 
 /** PA de démonstration : contrôle le dépôt comme une PA (SIRET du vendeur, et de l'acheteur en B2B) et l'accepte aussitôt, sans appel réseau. */
@@ -49,31 +58,61 @@ export class MockApprovedPlatformAdapter extends EInvoicingPlatformAdapter {
 @Injectable()
 export class B2BrouterPlatformAdapter extends EInvoicingPlatformAdapter {
   async submit({ reference, pdf }: EInvoiceSubmission): Promise<EInvoiceReceipt> {
-    const url = `${process.env.B2BROUTER_API_URL || 'https://api-staging.b2brouter.net'}/accounts/${process.env.B2BROUTER_ACCOUNT_ID}/invoices/import?send_after_import=true`;
-    const res = await fetch(url, {
+    const res = await this.call(`/accounts/${process.env.B2BROUTER_ACCOUNT_ID}/invoices/import?send_after_import=true`, {
       method: 'POST',
-      headers: {
-        'X-B2B-API-Key': process.env.B2BROUTER_API_KEY!,
-        'X-B2B-API-Version': '2026-03-02',
-        'content-type': 'application/octet-stream',
-        accept: 'application/json',
-      },
+      headers: { 'content-type': 'application/octet-stream' },
       body: `data:application/pdf;name=${reference}.pdf;base64,${pdf.toString('base64')}`,
-      signal: AbortSignal.timeout(30_000),
-    }).catch(() => null);
+    });
     if (!res || res.status >= 500) throw new ServiceUnavailableException('Plateforme Agréée injoignable, réessayez plus tard');
-    const body = (await res.json().catch(() => ({}))) as {
-      invoice?: { id: number; state: string; errors?: ({ error?: string } | string)[] };
-      error?: { message?: string };
-    };
+    const body = (await res.json().catch(() => ({}))) as { invoice?: B2BrouterInvoice; error?: { message?: string } };
     const invoice = body.invoice;
     if (!res.ok || !invoice || invoice.state === 'error') {
-      // B2Brouter répète parfois la même erreur (import puis envoi) : une seule fois chacune.
-      const errors = [...new Set(invoice?.errors?.map((e) => (typeof e === 'string' ? e : (e.error ?? JSON.stringify(e)))))];
-      const detail = body.error?.message ?? (errors.join(' ; ') || `HTTP ${res.status}`);
+      const detail = body.error?.message ?? (errorsOf(invoice) || `HTTP ${res.status}`);
       throw new UnprocessableEntityException(`Facture refusée par la Plateforme Agréée : ${detail}`);
     }
-    // new / sending : en file d'envoi ; sent (Déposée) et au-delà : prise en charge par la PA.
-    return { flowId: String(invoice.id), status: ['new', 'sending'].includes(invoice.state) ? 'SUBMITTED' : 'ACCEPTED' };
+    return { flowId: String(invoice.id), status: B2BROUTER_STATES[invoice.state] ?? 'SUBMITTED' };
+  }
+
+  async status(flowId: string): Promise<EInvoiceUpdate | null> {
+    const res = await this.call(`/invoices/${flowId}`);
+    if (!res?.ok) return null;
+    const { invoice } = (await res.json()) as { invoice: B2BrouterInvoice };
+    const status = B2BROUTER_STATES[invoice.state];
+    if (!status) return null;
+    const reason = status === 'REFUSED' ? invoice.refuse_reason : status === 'ERROR' ? errorsOf(invoice) : null;
+    return { status, reason: reason || null };
+  }
+
+  private call(path: string, init: RequestInit = {}) {
+    return fetch(`${process.env.B2BROUTER_API_URL || 'https://api-staging.b2brouter.net'}${path}`, {
+      ...init,
+      headers: { 'X-B2B-API-Key': process.env.B2BROUTER_API_KEY!, 'X-B2B-API-Version': '2026-03-02', accept: 'application/json', ...init.headers },
+      signal: AbortSignal.timeout(30_000),
+    }).catch(() => null);
   }
 }
+
+interface B2BrouterInvoice {
+  id: number;
+  state: string;
+  refuse_reason?: string | null;
+  errors?: ({ error?: string } | string)[];
+}
+
+/** États B2Brouter des factures émises et statut CDV DGFiP correspondant. */
+const B2BROUTER_STATES: Record<string, EInvoiceStatus> = {
+  new: 'SUBMITTED',
+  sending: 'SUBMITTED',
+  sent: 'ACCEPTED', // 200 Déposée
+  registered: 'ACCEPTED', // 202 Reçue
+  read: 'ACCEPTED', // 204 Prise en charge
+  accepted: 'APPROVED', // 205/206 Approuvée (partiellement)
+  paid: 'APPROVED', // 212 Encaissée
+  annotated: 'DISPUTED', // 207 En litige
+  refused: 'REFUSED', // 210 Refusée
+  error: 'ERROR',
+};
+
+/** B2Brouter répète parfois la même erreur (import puis envoi) : une seule fois chacune. */
+const errorsOf = (invoice?: B2BrouterInvoice) =>
+  [...new Set(invoice?.errors?.map((e) => (typeof e === 'string' ? e : (e.error ?? JSON.stringify(e)))))].join(' ; ');

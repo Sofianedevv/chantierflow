@@ -36,7 +36,11 @@ export const eInvoiceStatusLabels: Record<Invoice["eInvoiceStatus"], string> = {
   NOT_APPLICABLE: "B2C · hors dépôt PA",
   READY: "B2B · à transmettre",
   SUBMITTED: "B2B · transmise à la PA",
-  ACCEPTED: "B2B · acceptée par la PA",
+  ACCEPTED: "B2B · déposée sur la PA",
+  APPROVED: "B2B · approuvée par le client",
+  DISPUTED: "B2B · en litige",
+  REFUSED: "B2B · refusée par le client",
+  ERROR: "B2B · erreur de transmission",
 };
 export const clientTypeLabels: Record<ClientType, string> = { INDIVIDUAL: "Particulier", COMPANY: "Professionnel" };
 

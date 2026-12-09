@@ -39,6 +39,7 @@ export type Invoice = {
   lastReminderAt: string | null;
   eInvoiceStatus: EInvoiceStatus;
   eInvoiceFlowId: string | null;
+  eInvoiceStatusReason: string | null;
   quote: { title: string; client: Pick<Client, "id" | "name"> };
 };
 export type Organization = {

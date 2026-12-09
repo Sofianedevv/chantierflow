@@ -423,7 +423,10 @@ export function QuoteActions({ quote, onChange }: { quote: Quote; onChange?: () 
               <StatusBadge tone="teal">Conforme Factur-X</StatusBadge>
             </span>
           </p>
-          <p className="text-sm text-slate-600">{eInvoiceStatusLabels[invoice.eInvoiceStatus]}</p>
+          <p className={`text-sm ${invoice.eInvoiceStatus === "REFUSED" || invoice.eInvoiceStatus === "ERROR" ? "text-red-700" : "text-slate-600"}`}>
+            {eInvoiceStatusLabels[invoice.eInvoiceStatus]}
+            {invoice.eInvoiceStatusReason && ` : ${invoice.eInvoiceStatusReason}`}
+          </p>
           <p className="text-sm text-slate-600">
             {invoice.status === "PAID" && invoice.paidAt
               ? `Payée le ${paymentTrace(invoice.paidAt, invoice.paymentMethod, invoice.paymentReference)}`

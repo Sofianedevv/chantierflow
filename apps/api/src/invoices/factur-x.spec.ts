@@ -3,7 +3,8 @@ import { computeQuoteTotals } from '@chantierflow/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CommercialDocumentSnapshot } from '../common/pdf/commercial-document.js';
 import { renderCommercialPdf } from '../common/pdf/commercial-document.pdf.js';
-import { B2BrouterPlatformAdapter, MockApprovedPlatformAdapter } from './e-invoicing-platform.adapter.js';
+import { B2BrouterPlatformAdapter, MockApprovedPlatformAdapter, type EInvoiceUpdate } from './e-invoicing-platform.adapter.js';
+import { InvoicesService } from './invoices.service.js';
 import { buildFacturXml, FACTURX_FILENAME, facturXmp, type FacturXInvoice } from './factur-x.js';
 
 // 8 h de pose à 45 € (10 %), 2 receveurs à 120 € remisés 10 % (20 %), 10 m² d'isolant à 30 € (5,5 %), remise globale 5 %.
@@ -228,5 +229,32 @@ describe('B2BrouterPlatformAdapter', () => {
     await expect(adapter.submit(submission)).rejects.toThrow('Facture refusée par la Plateforme Agréée : Cannot send invoice FAC-2026-0003: Validation échouée: Contact Email can’t be blank');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
     await expect(adapter.submit(submission)).rejects.toThrow(/injoignable/);
+  });
+
+  it('relève le cycle de vie : refus du client avec son motif, état inconnu ou facture introuvable ignorés', async () => {
+    reply(200, { invoice: { id: 851632, state: 'refused', refuse_reason: 'Montant erroné' } });
+    await expect(adapter.status('851632')).resolves.toEqual({ status: 'REFUSED', reason: 'Montant erroné' });
+    reply(200, { invoice: { id: 851632, state: 'registered', refuse_reason: null } });
+    await expect(adapter.status('851632')).resolves.toEqual({ status: 'ACCEPTED', reason: null });
+    reply(200, { invoice: { id: 851632, state: 'draft' } });
+    await expect(adapter.status('851632')).resolves.toBeNull();
+    reply(404, { error: { message: 'Not found' } });
+    await expect(adapter.status('DEMO-1')).resolves.toBeNull();
+  });
+});
+
+describe('InvoicesService.syncEInvoiceStatuses', () => {
+  const pending = [
+    { id: 'a', eInvoiceFlowId: '1', eInvoiceStatus: 'ACCEPTED', eInvoiceStatusReason: null },
+    { id: 'b', eInvoiceFlowId: '2', eInvoiceStatus: 'ACCEPTED', eInvoiceStatusReason: null },
+    { id: 'c', eInvoiceFlowId: '3', eInvoiceStatus: 'SUBMITTED', eInvoiceStatusReason: null },
+  ];
+  const updates: Record<string, EInvoiceUpdate | null> = { '1': { status: 'REFUSED', reason: 'Doublon' }, '2': { status: 'ACCEPTED', reason: null }, '3': null };
+
+  it('ne met à jour que les factures dont la PA signale un changement', async () => {
+    const prisma = { invoice: { findMany: vi.fn().mockResolvedValue(pending), update: vi.fn() } };
+    const platform = { submit: vi.fn(), status: (flowId: string) => Promise.resolve(updates[flowId]) };
+    await new InvoicesService(prisma as never, {} as never, platform).syncEInvoiceStatuses();
+    expect(prisma.invoice.update).toHaveBeenCalledExactlyOnceWith({ where: { id: 'a' }, data: { eInvoiceStatus: 'REFUSED', eInvoiceStatusReason: 'Doublon' } });
   });
 });

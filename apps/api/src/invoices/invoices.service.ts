@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import {
   eInvoiceOperation,
   formatInvoiceNumber,
@@ -28,12 +28,25 @@ const day = (d: Date) => d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris
 const pdfStatus = { UNPAID: 'À payer', PAID: 'Payée', CANCELLED: 'Annulée par avoir' } as const;
 
 @Injectable()
-export class InvoicesService {
+export class InvoicesService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(InvoicesService.name);
+  private syncTimer?: NodeJS.Timeout;
+  private syncing = false;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly platform: EInvoicingPlatformAdapter,
   ) {}
+
+  // shortcut: relevé périodique des statuts (un appel par facture en cours, chaque minute) ; passer aux webhooks B2Brouter quand l'API sera exposée publiquement.
+  onModuleInit() {
+    if (this.platform.status) this.syncTimer = setInterval(() => void this.syncEInvoiceStatuses(), 60_000).unref();
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.syncTimer);
+  }
 
   async list(organizationId: string) {
     const invoices = await this.prisma.invoice.findMany({
@@ -298,5 +311,26 @@ export class InvoicesService {
     // Double clic : l'autre requête a déjà enregistré son dépôt.
     if (!count) throw new ConflictException('La facture a été transmise entre-temps, rechargez la page');
     return this.get(organizationId, id);
+  }
+
+  /** Reporte sur les factures en cours (déposées, en litige) les statuts que la PA reçoit du client : approuvée, refusée, erreur… */
+  async syncEInvoiceStatuses() {
+    if (!this.platform.status || this.syncing) return;
+    this.syncing = true;
+    try {
+      const pending = await this.prisma.invoice.findMany({
+        where: { eInvoiceStatus: { in: ['SUBMITTED', 'ACCEPTED', 'DISPUTED'] }, eInvoiceFlowId: { not: null } },
+        select: { id: true, eInvoiceFlowId: true, eInvoiceStatus: true, eInvoiceStatusReason: true },
+      });
+      for (const invoice of pending) {
+        const update = await this.platform.status(invoice.eInvoiceFlowId!);
+        if (!update || (update.status === invoice.eInvoiceStatus && update.reason === invoice.eInvoiceStatusReason)) continue;
+        await this.prisma.invoice.update({ where: { id: invoice.id }, data: { eInvoiceStatus: update.status, eInvoiceStatusReason: update.reason } });
+      }
+    } catch (error) {
+      this.logger.error('Relevé des statuts de la Plateforme Agréée impossible', error);
+    } finally {
+      this.syncing = false;
+    }
   }
 }

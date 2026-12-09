@@ -45,7 +45,7 @@ export type InvoiceKind = z.infer<typeof invoiceKindSchema>;
  * Facturation électronique (réforme 2026-2027) : une facture B2B (client COMPANY) est READY à son émission,
  * puis SUBMITTED / ACCEPTED par la Plateforme Agréée ; une facture B2C reste NOT_APPLICABLE.
  */
-export const eInvoiceStatusSchema = z.enum(['NOT_APPLICABLE', 'READY', 'SUBMITTED', 'ACCEPTED']);
+export const eInvoiceStatusSchema = z.enum(['NOT_APPLICABLE', 'READY', 'SUBMITTED', 'ACCEPTED', 'APPROVED', 'DISPUTED', 'REFUSED', 'ERROR']);
 export type EInvoiceStatus = z.infer<typeof eInvoiceStatusSchema>;
 /** Cadre de l'opération déduit du type de client : B2B (professionnel) ou B2C (particulier). */
 export const eInvoiceOperation = (clientType: ClientType) => (clientType === 'COMPANY' ? 'B2B' : 'B2C');

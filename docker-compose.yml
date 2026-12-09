@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: chantierflow
       POSTGRES_DB: chantierflow
     ports:
-      - '5432:5432'
+      - '5433:5432' # 5432 is often taken by a local PostgreSQL install
     volumes:
       # Postgres 18+ stores data under /var/lib/postgresql/<major>/docker
       - pgdata:/var/lib/postgresql

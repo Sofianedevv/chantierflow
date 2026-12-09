@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Loading } from "@/components/States";
 import { QuoteEditor } from "@/components/QuoteEditor";
+
+export const metadata: Metadata = { title: "Nouveau devis" };
 
 export default function NewQuotePage() {
   return (

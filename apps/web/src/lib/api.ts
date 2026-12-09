@@ -10,7 +10,9 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   if (res.status === 401 && !path.startsWith("/auth/")) window.location.href = "/login";
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
-    throw new Error([body?.message ?? `Erreur ${res.status}`].flat().join(", "));
+    // Messages par défaut de Nest (en anglais) remplacés ; les messages métier en français sont gardés.
+    const message = res.status >= 500 ? "Erreur inattendue, réessayez dans un instant" : body?.message === "Not Found" ? "Élément introuvable ou supprimé" : body?.message;
+    throw Object.assign(new Error([message ?? `Erreur ${res.status}`].flat().join(", ")), { status: res.status });
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }

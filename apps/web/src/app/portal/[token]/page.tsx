@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Loading } from "@/components/States";
 import { ClientPortal } from "@/components/ClientPortal";
+
+export const metadata: Metadata = { title: "Portail Client" };
 
 export default function PortalPage({ params, searchParams }: PageProps<"/portal/[token]">) {
   return (

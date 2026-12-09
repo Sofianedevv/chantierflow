@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { LoginForm } from "@/components/LoginForm";
 import { Logo } from "@/components/Logo";
 
 const steps = ["Devis chiffré en quelques minutes, TVA et acompte calculés", "Signature électronique et acompte payé en ligne par le client", "Photos avant/après et statut du chantier depuis le téléphone"];
+
+export const metadata: Metadata = { title: "Connexion" };
 
 export default function LoginPage() {
   return (

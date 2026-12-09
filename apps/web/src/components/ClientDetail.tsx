@@ -21,6 +21,7 @@ export function ClientDetail({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="flex flex-col gap-10">
+      <title>{`${client.name} | ChantierFlow`}</title>
       <header className="flex flex-col gap-4">
         <Link href="/dashboard/clients" className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-slate-600 transition-colors hover:text-slate-950"><ArrowLeft className="size-4" /> Clients</Link>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

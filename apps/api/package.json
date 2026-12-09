@@ -31,6 +31,7 @@
     "@nestjs/core": "^12.0.1",
     "@nestjs/jwt": "^12.0.5",
     "@nestjs/platform-express": "^12.0.1",
+    "@nestjs/storage": "^1.0.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "class-transformer": "^0.5.1",
@@ -38,7 +39,9 @@
     "dotenv": "^18.0.10",
     "pdfkit": "^0.21.0",
     "reflect-metadata": "^0.2.2",
+    "resend": "^6.43.0",
     "rxjs": "^7.8.1",
+    "stripe": "^23.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

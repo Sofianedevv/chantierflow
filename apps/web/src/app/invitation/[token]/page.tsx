@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { InvitationForm } from "@/components/InvitationForm";
 import { Logo } from "@/components/Logo";
 import { Loading } from "@/components/States";
+
+export const metadata: Metadata = { title: "Invitation" };
 
 export default function InvitationPage({ params }: PageProps<"/invitation/[token]">) {
   return (

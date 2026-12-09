@@ -1,14 +1,17 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthController } from './auth.controller.js';
-import { SESSION_TTL_SECONDS } from './auth.constants.js';
+import { DEMO_THROTTLE, SESSION_TTL_SECONDS } from './auth.constants.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { RolesGuard } from './roles.guard.js';
 
 @Module({
   imports: [
+    // Pas de garde globale : seul POST /auth/demo est limité (@UseGuards(ThrottlerGuard)). Stockage en mémoire, par instance.
+    ThrottlerModule.forRoot([DEMO_THROTTLE]),
     JwtModule.registerAsync({
       useFactory: () => {
         const secret = process.env.JWT_SECRET;

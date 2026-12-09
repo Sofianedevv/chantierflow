@@ -26,7 +26,6 @@ type Intervention = {
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0]), Buffer.alloc(64)]);
 const pathOf = (url: string) => url.replace(/^https?:\/\/[^/]+\/api/, '');
 
-// Nécessite PostgreSQL migré (npm run db:deploy). Disque local temporaire (pas de S3).
 describe('Interventions terrain : statut, photos signées, masquage financier (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;

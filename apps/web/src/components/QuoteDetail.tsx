@@ -16,6 +16,8 @@ export function QuoteDetail({ params }: { params: Promise<{ id: string }> }) {
   if (!quote) return <Loading />;
   return (
     <div className="flex flex-col gap-6">
+      {/* Données chargées côté client : React place ce <title> dans le <head>, à la place du titre statique. */}
+      <title>{`Devis « ${quote.title} » | ChantierFlow`}</title>
       <header>
         <Link href="/dashboard/quotes" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950"><ArrowLeft className="size-4" /> Devis &amp; Factures</Link>
         <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{quote.title}</h1>

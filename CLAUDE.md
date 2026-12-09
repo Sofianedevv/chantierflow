@@ -17,6 +17,7 @@ packages/shared  @chantierflow/shared : schémas Zod + types inférés, compilé
 - `packages/shared` est la **source unique des contrats** front/back : un schéma Zod `xxxSchema` + `export type Xxx = z.infer<typeof xxxSchema>`. Le front l'utilise avec `zodResolver`, l'API avec `@Body({ schema: xxxSchema })`.
 - Shared est compilé (`dist/`) au `postinstall` ; après une modification : `npm run build -w @chantierflow/shared`.
 - API : `ValidationPipe` (whitelist, forbidNonWhitelisted, transform) + `StandardSchemaValidationPipe` globaux ; `AllExceptionsFilter` global (`src/common/filters/`) renvoie `{ statusCode, message, path, timestamp }` et ne divulgue jamais le détail d'une erreur 500.
+- Démo : `POST /auth/demo` crée une organisation jetable par visiteur (`demoExpiresAt`, 24 h) via `src/demo/demo-data.ts`, partagé avec le seed ; `purgeOrganizations` supprime données et fichiers.
 - Prisma : schéma `apps/api/prisma/schema.prisma`, config `apps/api/prisma.config.ts`, client généré dans `apps/api/src/generated/prisma` (ignoré par git). Injecter `PrismaService` (module global), ne jamais instancier `PrismaClient` ailleurs.
 - `apps/web/AGENTS.md` et `apps/api/AGENTS.md` contiennent les consignes propres à chaque framework.
 
@@ -34,7 +35,8 @@ packages/shared  @chantierflow/shared : schémas Zod + types inférés, compilé
 docker compose up -d                       # PostgreSQL local
 npm run dev:web | npm run dev:api
 npm run lint | npm run typecheck | npm test
-npm run test:e2e -w @chantierflow/api
+npm run test:e2e -w @chantierflow/api      # base dédiée <base>_test (ou TEST_DATABASE_URL), stockage temporaire
+npm run demo:reset -w @chantierflow/api    # purge les démos visiteurs expirées (--all : toutes)
 npm run db:migrate -w @chantierflow/api    # prisma migrate dev
 npm run db:generate -w @chantierflow/api
 ```

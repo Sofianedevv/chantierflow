@@ -1,4 +1,6 @@
 export const SESSION_COOKIE = 'access_token';
 export const SESSION_TTL_SECONDS = 8 * 60 * 60;
-/** Compte OWNER créé par prisma/seed.ts, utilisé par POST /auth/demo. */
-export const DEMO_EMAIL = 'marc.durand@durand-plomberie.fr';
+/** Plafond des démos visiteurs actives : POST /auth/demo est public, il ne doit pas pouvoir remplir la base. */
+export const MAX_ACTIVE_DEMOS = 500;
+/** Démos par IP : de quoi relancer quelques fois, pas de quoi saturer MAX_ACTIVE_DEMOS seul. */
+export const DEMO_THROTTLE = { limit: 5, ttl: 60 * 60 * 1000 };

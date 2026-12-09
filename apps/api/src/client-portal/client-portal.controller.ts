@@ -25,7 +25,7 @@ export class ClientPortalController {
   @Post('portal/:token/sign')
   @Public()
   @HttpCode(200)
-  // shortcut: req.ip est l'IP du pair TCP ; derrière un reverse proxy, régler `trust proxy` d'Express pour garder l'IP du client.
+  // req.ip : IP du client si TRUST_PROXY est réglé (main.ts), sinon celle du pair TCP.
   sign(@Param('token') token: string, @Body({ schema: signQuoteSchema }) body: SignQuoteInput, @Ip() ip: string) {
     return this.portal.sign(token, body, ip);
   }

@@ -6,11 +6,12 @@ import { App } from 'supertest/types.js';
 import type { AuthUser } from '@chantierflow/shared';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { DEMO_EMAIL } from '../src/auth/auth.constants.js';
+import { StorageDisk } from '@nestjs/storage';
+import { DEMO_THROTTLE } from '../src/auth/auth.constants.js';
+import { purgeOrganizations } from '../src/demo/demo-data.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { inviteMember } from './invite.js';
 
-// Nécessite PostgreSQL migré et seedé (npm run db:deploy && npm run db:seed).
 describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -46,17 +47,52 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
     await request(app.getHttpServer()).get('/health').expect(200);
   });
 
-  it('connexion démo en 1 clic : cookie HttpOnly et /auth/me', async () => {
-    const agent = request.agent(app.getHttpServer());
-    const res = await agent.post('/auth/demo').expect(200);
+  it('connexion démo en 1 clic : une organisation jetable par visiteur, purgée avec ses fichiers', async () => {
+    const disk = app.get(StorageDisk);
+    const demo = async () => {
+      const agent = request.agent(app.getHttpServer());
+      const res = await agent.post('/auth/demo').expect(200);
+      expect(res.get('Set-Cookie')?.[0]).toMatch(/^access_token=.+HttpOnly/i);
+      return { agent, user: res.body as AuthUser };
+    };
+    const a = await demo();
+    const b = await demo();
+    expect(a.user.role).toBe('OWNER');
+    expect(a.user.email).toMatch(/^marc\.durand\+\w+@durand-plomberie\.fr$/);
+    expect(a.user).not.toHaveProperty('passwordHash');
+    expect((await a.agent.get('/auth/me').expect(200)).body).toMatchObject(a.user);
+    expect(b.user.organizationId).not.toBe(a.user.organizationId);
 
-    expect(res.body).toMatchObject({ email: DEMO_EMAIL, role: 'OWNER' });
-    expect(res.body).not.toHaveProperty('passwordHash');
-    expect(res.get('Set-Cookie')?.[0]).toMatch(/^access_token=.+HttpOnly/i);
+    const org = await prisma.organization.findUniqueOrThrow({ where: { id: a.user.organizationId } });
+    expect(org.demoExpiresAt!.getTime() - Date.now()).toBeGreaterThan(23 * 3600_000);
 
-    const me = await agent.get('/auth/me').expect(200);
-    expect(me.body).toMatchObject({ email: DEMO_EMAIL, organizationId: (res.body as AuthUser).organizationId });
-    await agent.get('/quotes').expect(200);
+    // Ce qu'un visiteur modifie reste invisible pour l'autre.
+    const quotes = (await a.agent.get('/quotes').expect(200)).body as { id: string; status: string }[];
+    expect(new Set(quotes.map((q) => q.status))).toEqual(new Set(['DRAFT', 'SENT', 'DECLINED', 'SIGNED', 'IN_PROGRESS', 'PAID', 'INVOICED']));
+    const draft = quotes.find((q) => q.status === 'DRAFT')!;
+    await a.agent.delete(`/quotes/${draft.id}`).expect(204);
+    expect((await b.agent.get('/quotes').expect(200)).body).toHaveLength(quotes.length);
+    await b.agent.get(`/quotes/${quotes[0].id}`).expect(404);
+
+    // Expirée : données et photos disparaissent ; l'autre démo n'est pas touchée.
+    const photoKeys = (await prisma.interventionPhoto.findMany({ where: { intervention: { organizationId: org.id } } })).map((p) => p.storageKey);
+    expect(photoKeys).toHaveLength(2);
+    expect(await disk.exists(photoKeys[0])).toBe(true);
+    await prisma.organization.update({ where: { id: org.id }, data: { demoExpiresAt: new Date(Date.now() - 1) } });
+    expect(await purgeOrganizations(prisma, disk, { demoExpiresAt: { lt: new Date() } })).toBe(1);
+    expect(await prisma.organization.count({ where: { id: org.id } })).toBe(0);
+    expect(await disk.exists(photoKeys[0])).toBe(false);
+    await a.agent.get('/auth/me').expect(401);
+    await b.agent.get('/quotes').expect(200);
+    await purgeOrganizations(prisma, disk, { id: b.user.organizationId });
+  });
+
+  it('limite la démo par IP (429 au-delà de DEMO_THROTTLE.limit)', async () => {
+    // Le test précédent a déjà consommé 2 démos sur la même IP (même app, compteur en mémoire).
+    for (let i = 2; i < DEMO_THROTTLE.limit; i++) await request(app.getHttpServer()).post('/auth/demo').expect(200);
+    const before = await prisma.organization.count();
+    await request(app.getHttpServer()).post('/auth/demo').expect(429);
+    expect(await prisma.organization.count()).toBe(before);
   });
 
   it('rejette un mauvais mot de passe (401) et un email déjà pris (409)', async () => {

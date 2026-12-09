@@ -32,7 +32,5 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      # Les tests e2e (auth démo, RBAC, isolation) ont besoin du schéma et du seed.
-      - run: npm run db:deploy -w @chantierflow/api
-      - run: npm run db:seed -w @chantierflow/api
+      # Base dédiée ci_test créée, migrée puis vidée par test/global-setup.ts (pas de seed nécessaire).
       - run: npm run test:e2e -w @chantierflow/api

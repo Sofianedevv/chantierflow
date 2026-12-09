@@ -12,7 +12,7 @@ import { inviteMember, tokenOf } from './invite.js';
 
 type Invite = { url: string; expiresAt: string; emailSent: boolean };
 
-// Nécessite PostgreSQL migré (npm run db:deploy). Sans RESEND_API_KEY, l'email ne part pas : le lien est renvoyé.
+// Sans RESEND_API_KEY (vidée par vitest.config.e2e.ts), l'email ne part pas : le lien est renvoyé.
 describe('Équipe : invitations et rôles (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;

@@ -15,7 +15,6 @@ const tokenOf = (body: unknown) => (body as ShareResponse).url.split('/portal/')
 
 const items = [{ type: 'LABOR', label: 'Pose carrelage', quantityMilli: 10_000, unitPriceCents: 5000, vatRateBp: 1000 }];
 
-// Nécessite PostgreSQL migré et seedé (npm run db:deploy && npm run db:seed).
 describe('Portail client, signature et acompte Stripe (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;

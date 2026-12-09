@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { StorageDisk } from '@nestjs/storage';
 import type { AcceptInvitationInput, AuthUser, LoginInput, RegisterInput } from '@chantierflow/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hashInvitationToken } from '../team/invitation-token.js';
-import { DEMO_EMAIL } from './auth.constants.js';
+import { DEMO_TTL_MS, purgeOrganizations, seedDemoOrganization } from '../demo/demo-data.js';
+import { MAX_ACTIVE_DEMOS } from './auth.constants.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 export const authUserSelect = {
@@ -22,9 +24,12 @@ const dummyHash = hashPassword(randomUUID());
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly disk: StorageDisk,
   ) {}
 
   async register({ organizationName, siret, name, email, password }: RegisterInput): Promise<AuthUser> {
@@ -52,10 +57,16 @@ export class AuthService {
     return { id: found.id, email: found.email, name: found.name, role: found.role, organizationId: found.organizationId };
   }
 
+  /** Chaque visiteur reçoit sa propre organisation de démo, jetable : personne ne voit les modifications d'un autre. */
   async demo(): Promise<AuthUser> {
-    const user = await this.prisma.user.findUnique({ where: { email: DEMO_EMAIL }, select: authUserSelect });
-    if (!user) throw new NotFoundException('Compte démo indisponible (lancer npm run db:seed)');
-    return user;
+    const now = new Date();
+    // Ménage à la demande (pas de tâche planifiée) ; un échec ne doit pas bloquer la démo, demo:reset rattrapera.
+    await purgeOrganizations(this.prisma, this.disk, { demoExpiresAt: { lt: now } }).catch((e: unknown) => this.logger.warn(`Purge des démos expirées : ${String(e)}`));
+    if ((await this.prisma.organization.count({ where: { demoExpiresAt: { gte: now } } })) >= MAX_ACTIVE_DEMOS) {
+      throw new ServiceUnavailableException('La démo est très demandée, réessayez dans quelques minutes');
+    }
+    const email = await seedDemoOrganization(this.prisma, this.disk, { demoExpiresAt: new Date(now.getTime() + DEMO_TTL_MS) });
+    return this.prisma.user.findUniqueOrThrow({ where: { email }, select: authUserSelect });
   }
 
   /** Même 404 pour un lien inconnu, révoqué, expiré ou déjà utilisé. */

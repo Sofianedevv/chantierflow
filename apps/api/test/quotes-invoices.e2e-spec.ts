@@ -27,7 +27,6 @@ const multiVatItems = [
   { type: 'MATERIAL', label: 'Receveur de douche', quantityMilli: 2000, unitPriceCents: 12_000, vatRateBp: 2000, discountBp: 1000 },
 ];
 
-// Nécessite PostgreSQL migré et seedé (npm run db:deploy && npm run db:seed).
 describe('Devis, conversion en facture et PDF (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;

@@ -10,7 +10,6 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 type Body = Record<string, unknown>;
 const item = { type: 'LABOR', label: 'Pose', quantityMilli: 1000, unitPriceCents: 10_000, vatRateBp: 1000 };
 
-// Nécessite PostgreSQL migré (npm run db:deploy).
 describe('Clients et catalogue (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;

@@ -82,6 +82,8 @@ model Organization {
   invoiceSequence    Int      @default(0) @map("invoice_sequence")
   // Série distincte pour les avoirs (AV-…), même principe.
   creditNoteSequence Int      @default(0) @map("credit_note_sequence")
+  // Non null : organisation de démo créée par POST /auth/demo, purgée avec ses fichiers après cette date.
+  demoExpiresAt      DateTime? @map("demo_expires_at")
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
 
@@ -94,6 +96,7 @@ model Organization {
   catalogItems  ServiceCatalogItem[]
   invitations   Invitation[]
 
+  @@index([demoExpiresAt])
   @@map("organizations")
 }
 

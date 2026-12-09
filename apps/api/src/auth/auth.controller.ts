@@ -1,5 +1,6 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   acceptInvitationSchema,
   loginSchema,
@@ -36,6 +37,7 @@ export class AuthController {
   /** Connexion démo 1 clic : aucun mot de passe ne transite par le client. */
   @Public()
   @Post('demo')
+  @UseGuards(ThrottlerGuard) // Chaque appel crée une organisation : limité par IP (429 au-delà).
   @HttpCode(200)
   async demo(@Res({ passthrough: true }) res: unknown) {
     return this.startSession(res, await this.auth.demo());

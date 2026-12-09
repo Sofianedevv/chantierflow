@@ -98,7 +98,9 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
 
     await b.agent.get(`/interventions/${intervention.id}`).expect(404);
     await b.agent.post(`/interventions/${intervention.id}/notes`).send({ text: 'intrusion' }).expect(404);
-    await b.agent.post(`/interventions/${intervention.id}/photos`).send({ type: 'AFTER' }).expect(404);
+    await b.agent.post(`/interventions/${intervention.id}/photos`).send({ type: 'AFTER', key: 'x' }).expect(404);
+    await b.agent.patch(`/interventions/${intervention.id}/status`).send({ status: 'DONE' }).expect(404);
+    await b.agent.post(`/interventions/${intervention.id}/photos/upload-url`).send({ contentType: 'image/jpeg', size: 10 }).expect(404);
     await b.agent.get(`/quotes/${quote.id}`).expect(404);
     expect((await b.agent.get('/interventions').expect(200)).body).toEqual([]);
     expect((await b.agent.get('/quotes').expect(200)).body).toEqual([]);

@@ -8,8 +8,10 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { StorageDisk } from '@nestjs/storage';
 import Stripe from 'stripe';
 import { InvalidQuoteTransitionError, transitionQuote, type SignQuoteInput } from '@chantierflow/shared';
+import { withPhotoUrls } from '../interventions/photo-urls.js';
 import { MailService } from '../common/mail/mail.service.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -44,7 +46,15 @@ const portalQuoteSelect = {
     select: { type: true, label: true, quantityMilli: true, unitPriceCents: true, vatRateBp: true, discountBp: true, totalHtCents: true },
     orderBy: { position: 'asc' },
   },
-  interventions: { select: { scheduledAt: true, startedAt: true, completedAt: true }, orderBy: { scheduledAt: 'asc' } },
+  interventions: {
+    select: {
+      scheduledAt: true,
+      startedAt: true,
+      completedAt: true,
+      photos: { select: { id: true, type: true, caption: true, takenAt: true, storageKey: true }, orderBy: { takenAt: 'asc' } },
+    },
+    orderBy: { scheduledAt: 'asc' },
+  },
 } as const;
 
 const depositEvents = new Set(['checkout.session.completed', 'checkout.session.async_payment_succeeded']);
@@ -56,6 +66,7 @@ export class ClientPortalService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    private readonly disk: StorageDisk,
     @Inject(Stripe) private readonly stripe: Stripe | null,
   ) {}
 
@@ -101,7 +112,11 @@ export class ClientPortalService {
   async view(token: string) {
     const { id, quoteId } = await this.resolve(token);
     await this.prisma.signedToken.update({ where: { id }, data: { lastUsedAt: new Date() } });
-    return this.prisma.quote.findUniqueOrThrow({ where: { id: quoteId }, select: portalQuoteSelect });
+    const quote = await this.prisma.quote.findUniqueOrThrow({ where: { id: quoteId }, select: portalQuoteSelect });
+    const interventions = await Promise.all(
+      quote.interventions.map(async (i) => ({ ...i, photos: await withPhotoUrls(this.disk, i.photos) })),
+    );
+    return { ...quote, interventions };
   }
 
   async sign(token: string, { signerName }: SignQuoteInput, ip: string) {

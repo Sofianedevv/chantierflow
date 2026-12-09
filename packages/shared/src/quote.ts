@@ -1,0 +1,39 @@
+import { z } from 'zod';
+import { quoteItemInputSchema } from './quote-pricing.js';
+import { quoteStatusSchema } from './quote-status.js';
+
+const basisPointsSchema = z.int().min(0).max(10_000);
+
+// Sans .default() : en Zod 4 un défaut s'applique même sous .partial(), ce qui écraserait les valeurs en PATCH.
+const quoteFieldsSchema = z.object({
+  clientId: z.uuid(),
+  title: z.string().trim().min(1).max(200),
+  validUntil: z.coerce.date().nullable(),
+  globalDiscountBp: basisPointsSchema,
+  depositRateBp: basisPointsSchema,
+  items: z.array(quoteItemInputSchema).min(1).max(200),
+});
+
+/** Les montants ne sont jamais acceptés du client : ils sont recalculés côté serveur à partir des lignes. */
+export const createQuoteSchema = quoteFieldsSchema.extend({
+  validUntil: quoteFieldsSchema.shape.validUntil.optional(),
+  globalDiscountBp: basisPointsSchema.default(0),
+  /** Acompte : 30 % par défaut. */
+  depositRateBp: basisPointsSchema.default(3000),
+});
+/** Corps validé (défauts appliqués), tel que reçu par l'API. */
+export type CreateQuoteInput = z.infer<typeof createQuoteSchema>;
+
+/** Mise à jour d'un devis DRAFT ; `items`, s'il est fourni, remplace toutes les lignes. */
+export const updateQuoteSchema = quoteFieldsSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Aucun champ à modifier' });
+export type UpdateQuoteInput = z.infer<typeof updateQuoteSchema>;
+
+/** INVOICED passe uniquement par la conversion en facture. */
+export const changeQuoteStatusSchema = z.object({ status: quoteStatusSchema.exclude(['DRAFT', 'INVOICED']) });
+export type ChangeQuoteStatusInput = z.infer<typeof changeQuoteStatusSchema>;
+
+/** Numéro affiché d'une facture : FAC-<année d'émission>-<séquence de l'organisation sur 4 chiffres>. */
+export const formatInvoiceNumber = (number: number, issuedAt: Date): string =>
+  `FAC-${issuedAt.getFullYear()}-${String(number).padStart(4, '0')}`;

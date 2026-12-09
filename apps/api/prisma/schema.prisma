@@ -165,7 +165,10 @@ model Invoice {
   totalTtcCents    Int           @map("total_ttc_cents")
   depositPaidCents Int           @default(0) @map("deposit_paid_cents")
   amountDueCents   Int           @map("amount_due_cents")
-  issuedAt         DateTime      @default(now()) @map("issued_at")
+  // Copie figée entreprise / client / lignes / ventilation TVA (InvoiceSnapshot). Un trigger SQL
+  // interdit toute modification des champs d'émission : seuls status, paid_at et due_at évoluent.
+  snapshot         Json
+  issuedAt        DateTime      @default(now()) @map("issued_at")
   dueAt            DateTime?     @map("due_at")
   paidAt           DateTime?     @map("paid_at")
   createdAt        DateTime      @default(now()) @map("created_at")

@@ -9,3 +9,4 @@ coverage
 apps/api/src/generated/
 next-env.d.ts
 .playwright-mcp/
+CLAUDE.md

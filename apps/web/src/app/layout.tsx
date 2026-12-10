@@ -14,7 +14,7 @@ export const viewport: Viewport = { themeColor: "#f8fafc", viewportFit: "cover" 
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={`${jakarta.variable} h-full antialiased`}>
+    <html lang="fr" data-scroll-behavior="smooth" className={`${jakarta.variable} h-full antialiased motion-safe:scroll-smooth`}>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

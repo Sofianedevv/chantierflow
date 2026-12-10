@@ -62,11 +62,11 @@ export function HeroPreview() {
       </div>
 
       {/* Photo de chantier en CSS, calée sous le coin vide du bandeau acompte pour ne masquer aucun montant. */}
-      <figure className="card absolute -right-4 -bottom-28 hidden w-52 p-2 shadow-lg shadow-slate-900/10 sm:block lg:-right-8">
+      <figure className="card mt-4 p-2 sm:w-52 shadow-lg shadow-slate-900/10 sm:absolute sm:-right-4 sm:-bottom-28 sm:mt-0 xl:-right-8">
         <div
-          className={`relative grid h-28 place-items-center overflow-hidden rounded-lg transition-colors ${after ? "bg-sky-50 bg-[linear-gradient(#e2e8f0_1px,transparent_1px),linear-gradient(90deg,#e2e8f0_1px,transparent_1px)] bg-size-[14px_14px]" : "bg-stone-300 bg-[repeating-linear-gradient(135deg,#a8a29e_0_6px,#d6d3d1_6px_12px)]"}`}
+          className={`relative grid h-44 place-items-center sm:h-28 overflow-hidden rounded-lg transition-colors ${after ? "bg-sky-50 bg-[linear-gradient(#e2e8f0_1px,transparent_1px),linear-gradient(90deg,#e2e8f0_1px,transparent_1px)] bg-size-[14px_14px]" : "bg-stone-300 bg-[repeating-linear-gradient(135deg,#a8a29e_0_6px,#d6d3d1_6px_12px)]"}`}
         >
-          <Bath className={`size-10 ${after ? "text-brand-600" : "text-stone-600"}`} strokeWidth={1.5} />
+          <Bath className={`size-14 sm:size-10 ${after ? "text-brand-600" : "text-stone-600"}`} strokeWidth={1.5} />
           <span className="badge absolute top-1.5 left-1.5 bg-white/90 text-amber-700 ring-amber-200">
             <Camera className="size-3" /> Chantier
           </span>

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { ArrowRight, HardHat, Receipt, Send, Wallet } from "lucide-react";
 import { canTransitionQuote, type QuoteStatus } from "@telio/shared";
+import { EmailVerificationBanner } from "@/components/EmailVerificationBanner";
 import { NewQuoteButton, QuoteTable } from "@/components/QuoteTable";
 import { Empty, ErrorNote, Loading } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
@@ -59,6 +60,7 @@ export default function DashboardPage() {
         </div>
         <NewQuoteButton />
       </header>
+      <EmailVerificationBanner />
       {org && !org.siret && (
         <p className="card flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           Complétez le SIRET de {org.name} : il figure obligatoirement sur vos devis et factures.

@@ -61,6 +61,7 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
     expect(a.user.role).toBe('OWNER');
     expect(a.user.email).toMatch(/^marc\.durand\+\w+@durand-plomberie\.fr$/);
     expect(a.user).not.toHaveProperty('passwordHash');
+    expect(a.user.emailVerifiedAt).not.toBeNull(); // pas de bandeau de confirmation en démo
     expect((await a.agent.get('/auth/me').expect(200)).body).toMatchObject(a.user);
     expect(b.user.organizationId).not.toBe(a.user.organizationId);
 
@@ -163,6 +164,7 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
 
       const me = (await agent.get('/auth/me').expect(200)).body as AuthUser;
       expect(me).toMatchObject({ role: 'OWNER', name: 'Léa Martin', email: email('google-new') });
+      expect(typeof me.emailVerifiedAt).toBe('string');
       const user = await prisma.user.findUniqueOrThrow({ where: { id: me.id }, include: { organization: true } });
       expect(user).toMatchObject({ googleId: `g-new-${run}`, avatarUrl: 'https://lh3.test/a.png', passwordHash: null });
       expect(user.organization).toMatchObject({ name: 'Entreprise de Léa', siret: null, demoExpiresAt: null });
@@ -180,7 +182,10 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
       const { user: existing } = await registerOrg('google-link');
       const { agent, callback } = await googleLogin({ sub: `g-link-${run}`, email: email('google-link'), name: 'Autre nom' });
       expect(callback.get('Location')).toBe('/dashboard');
-      expect((await agent.get('/auth/me').expect(200)).body).toEqual(existing);
+      // L'adresse vérifiée par Google vaut confirmation.
+      const me = (await agent.get('/auth/me').expect(200)).body as AuthUser;
+      expect({ ...me, emailVerifiedAt: null }).toEqual(existing);
+      expect(typeof me.emailVerifiedAt).toBe('string');
       expect(await prisma.user.findUniqueOrThrow({ where: { id: existing.id } })).toMatchObject({ googleId: `g-link-${run}`, name: `Patron google-link` });
       // Le mot de passe reste valable.
       await request(app.getHttpServer()).post('/auth/login').send({ email: email('google-link'), password }).expect(200);
@@ -244,9 +249,46 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
     await a.agent.get(`/quotes/${quote.id}`).expect(200);
   });
 
-  it('mot de passe oublié : réponse identique, lien à usage unique, lien expiré refusé', async () => {
+  it("confirmation d'email : envoyée à l'inscription, lien à usage unique, lien invalide ou expiré refusé", async () => {
     const send = vi.spyOn(MailService.prototype, 'send');
+    const tokenSent = () => (send.mock.lastCall![0].text.match(/verify-email\?token=([\w-]+)/) ?? [])[1];
+    const verify = (token: string) => request(app.getHttpServer()).post('/auth/verify-email').send({ token });
+
+    const { agent, user } = await registerOrg('verify');
+    expect(user.emailVerifiedAt).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.lastCall![0].to).toBe(user.email);
+    expect(send.mock.lastCall![0].subject).toContain('confirmez');
+    const token = tokenSent();
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(stored.emailVerificationTokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored.emailVerificationExpiresAt!.getTime() - Date.now()).toBeGreaterThan(23 * 3600_000);
+
+    expect((await verify('inconnu').expect(400)).body).toMatchObject({ message: 'Lien de confirmation invalide ou expiré' });
+    await verify('').expect(400);
+    await verify(token).expect(204);
+    expect(typeof ((await agent.get('/auth/me').expect(200)).body as AuthUser).emailVerifiedAt).toBe('string');
+    await verify(token).expect(400);
+    await agent.post('/auth/resend-verification').expect(400);
+
+    // Renvoi : nouveau lien, l'ancien ne vaut plus ; un lien expiré est refusé.
+    const other = await registerOrg('verify-resend');
+    const first = tokenSent();
+    await request(app.getHttpServer()).post('/auth/resend-verification').expect(401);
+    await other.agent.post('/auth/resend-verification').expect(204);
+    expect(send).toHaveBeenCalledTimes(3);
+    const second = tokenSent();
+    expect(second).not.toBe(first);
+    await verify(first).expect(400);
+    await prisma.user.update({ where: { id: other.user.id }, data: { emailVerificationExpiresAt: new Date(Date.now() - 1000) } });
+    await verify(second).expect(400);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: other.user.id } })).toMatchObject({ emailVerifiedAt: null });
+    send.mockRestore();
+  });
+
+  it('mot de passe oublié : réponse identique, lien à usage unique, lien expiré refusé', async () => {
     const { user } = await registerOrg('reset');
+    const send = vi.spyOn(MailService.prototype, 'send');
     const forgot = async (address: string) => (await request(app.getHttpServer()).post('/auth/forgot-password').send({ email: address }).expect(200)).body as unknown;
     const tokenSent = () => (send.mock.lastCall![0].text.match(/token=([\w-]+)/) ?? [])[1];
 

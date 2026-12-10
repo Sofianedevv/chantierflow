@@ -27,7 +27,6 @@
     "demo:reset": "tsx prisma/demo-reset.ts"
   },
   "dependencies": {
-    "@telio/shared": "^0.0.1",
     "@expo-google-fonts/inter": "^0.4.2",
     "@nestjs/common": "^12.0.1",
     "@nestjs/core": "^12.0.1",
@@ -37,9 +36,11 @@
     "@nestjs/throttler": "^6.8.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@telio/shared": "^0.0.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.10",
+    "nodemailer": "^10.6.6",
     "pdfkit": "^0.21.0",
     "prisma": "^7.10.1",
     "reflect-metadata": "^0.2.2",
@@ -55,6 +56,7 @@
     "@nestjs/testing": "^12.0.1",
     "@types/express": "^5.0.0",
     "@types/node": "^22",
+    "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.7",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",

@@ -11,7 +11,7 @@ import { RolesGuard } from './roles.guard.js';
 
 @Module({
   imports: [
-    // Pas de garde globale : seuls POST /auth/demo et /auth/forgot-password sont limités (@UseGuards(ThrottlerGuard)). Stockage en mémoire, par instance.
+    // Pas de garde globale : seuls POST /auth/demo, /auth/forgot-password et /auth/resend-verification sont limités (@UseGuards(ThrottlerGuard)). Stockage en mémoire, par instance.
     ThrottlerModule.forRoot([DEMO_THROTTLE]),
     JwtModule.registerAsync({
       useFactory: () => {

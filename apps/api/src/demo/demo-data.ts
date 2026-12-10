@@ -140,8 +140,8 @@ export async function seedDemoOrganization(prisma: PrismaClient, disk: StorageDi
       decennialCoverageZone: 'France métropolitaine',
       users: {
         create: [
-          { email: mail('marc.durand'), name: 'Marc Durand', role: 'OWNER', passwordHash },
-          { email: mail('lucas.petit'), name: 'Lucas Petit', role: 'COLLABORATOR', passwordHash },
+          { email: mail('marc.durand'), name: 'Marc Durand', role: 'OWNER', passwordHash, emailVerifiedAt: new Date() },
+          { email: mail('lucas.petit'), name: 'Lucas Petit', role: 'COLLABORATOR', passwordHash, emailVerifiedAt: new Date() },
         ],
       },
     },

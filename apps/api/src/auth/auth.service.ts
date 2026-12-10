@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { StorageDisk } from '@nestjs/storage';
-import type { AcceptInvitationInput, AuthUser, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from '@telio/shared';
+import type { AcceptInvitationInput, AuthUser, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput, VerifyEmailInput } from '@telio/shared';
 import { MailService } from '../common/mail/mail.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hashInvitationToken, newInvitationToken } from '../team/invitation-token.js';
 import { DEMO_TTL_MS, purgeOrganizations, seedDemoOrganization } from '../demo/demo-data.js';
-import { MAX_ACTIVE_DEMOS, PASSWORD_RESET_TTL_MS } from './auth.constants.js';
+import { EMAIL_VERIFICATION_TTL_MS, MAX_ACTIVE_DEMOS, PASSWORD_RESET_TTL_MS } from './auth.constants.js';
 import type { GoogleProfile } from './google-oauth.js';
 import { hashPassword, verifyPassword } from './password.js';
 
@@ -19,7 +19,13 @@ export const authUserSelect = {
   name: true,
   role: true,
   organizationId: true,
+  emailVerifiedAt: true,
 } satisfies Prisma.UserSelect;
+
+const verificationData = (token: string) => ({
+  emailVerificationTokenHash: hashInvitationToken(token),
+  emailVerificationExpiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS),
+});
 
 // Comparé quand l'email est inconnu, pour que la réponse prenne le même temps (pas d'énumération des comptes).
 const dummyHash = hashPassword(randomUUID());
@@ -36,14 +42,17 @@ export class AuthService {
   ) {}
 
   async register({ organizationName, siret, name, email, password }: RegisterInput): Promise<AuthUser> {
+    const token = newInvitationToken();
+    let user: AuthUser;
     try {
-      return await this.prisma.user.create({
+      user = await this.prisma.user.create({
         data: {
           email,
           name,
           role: 'OWNER',
           passwordHash: await hashPassword(password),
           organization: { create: { name: organizationName, siret } },
+          ...verificationData(token),
         },
         select: authUserSelect,
       });
@@ -51,6 +60,43 @@ export class AuthService {
       if (isUniqueViolation(e)) throw new ConflictException('Email ou SIRET déjà utilisé');
       throw e;
     }
+    void this.sendVerificationMail(user, token);
+    return user;
+  }
+
+  /** Usage unique : la même requête vérifie le lien, confirme l'adresse et efface le lien. */
+  async verifyEmail({ token }: VerifyEmailInput): Promise<void> {
+    const { count } = await this.prisma.user.updateMany({
+      where: { emailVerificationTokenHash: hashInvitationToken(token), emailVerificationExpiresAt: { gt: new Date() } },
+      data: { emailVerifiedAt: new Date(), emailVerificationTokenHash: null, emailVerificationExpiresAt: null },
+    });
+    if (!count) throw new BadRequestException('Lien de confirmation invalide ou expiré');
+  }
+
+  /** Nouveau lien : l'ancien cesse de fonctionner. */
+  async resendVerification(user: AuthUser): Promise<void> {
+    if (user.emailVerifiedAt) throw new BadRequestException('Adresse email déjà confirmée');
+    const token = newInvitationToken();
+    await this.prisma.user.update({ where: { id: user.id }, data: verificationData(token) });
+    await this.sendVerificationMail(user, token);
+  }
+
+  private sendVerificationMail({ email, name }: AuthUser, token: string) {
+    return this.mail.send({
+      to: email,
+      subject: 'Bienvenue sur Telio : confirmez votre adresse email',
+      text: [
+        `Bonjour ${name},`,
+        '',
+        'Bienvenue sur Telio ! Votre compte est prêt : devis, chantiers et factures vous attendent dans votre tableau de bord.',
+        '',
+        `Pour confirmer votre adresse email, ouvrez ce lien : ${process.env.WEB_URL ?? 'http://localhost:3000'}/verify-email?token=${token}`,
+        '',
+        "Ce lien est valable 24 heures. Si vous n'êtes pas à l'origine de cette inscription, ignorez cet email.",
+        '',
+        "L'équipe Telio",
+      ].join('\n'),
+    });
   }
 
   async login({ email, password }: LoginInput): Promise<AuthUser> {
@@ -58,23 +104,26 @@ export class AuthService {
     // Compte Google sans mot de passe (passwordHash null) : même rejet, même durée qu'un email inconnu.
     const valid = await verifyPassword(password, found?.passwordHash ?? (await dummyHash));
     if (!found || !valid) throw new UnauthorizedException('Identifiants invalides');
-    return { id: found.id, email: found.email, name: found.name, role: found.role, organizationId: found.organizationId };
+    return { id: found.id, email: found.email, name: found.name, role: found.role, organizationId: found.organizationId, emailVerifiedAt: found.emailVerifiedAt };
   }
 
   /** Compte existant (même Google ID ou même email, vérifié par Google) : lié puis connecté. Sinon : entreprise + OWNER créés. */
   async google({ sub, email, name, givenName, picture }: GoogleProfile): Promise<AuthUser> {
     const linked = await this.prisma.user.findUnique({ where: { googleId: sub }, select: authUserSelect });
     if (linked) return linked;
-    const byEmail = await this.prisma.user.findUnique({ where: { email }, select: { ...authUserSelect, googleId: true } });
+    const byEmail = await this.prisma.user.findUnique({ where: { email }, select: { googleId: true } });
     if (byEmail) {
-      const { googleId, ...user } = byEmail;
-      if (googleId) throw new UnauthorizedException('Email déjà lié à un autre compte Google');
-      await this.prisma.user.update({ where: { id: user.id }, data: { googleId: sub, avatarUrl: picture } });
-      return user;
+      if (byEmail.googleId) throw new UnauthorizedException('Email déjà lié à un autre compte Google');
+      // Google a vérifié l'adresse : elle vaut confirmation, un lien en attente devient inutile.
+      return this.prisma.user.update({
+        where: { email },
+        data: { googleId: sub, avatarUrl: picture, emailVerifiedAt: new Date(), emailVerificationTokenHash: null, emailVerificationExpiresAt: null },
+        select: authUserSelect,
+      });
     }
     // Création imbriquée : une seule requête, donc atomique. Le SIRET reste à compléter dans les paramètres.
     return this.prisma.user.create({
-      data: { email, name, googleId: sub, avatarUrl: picture, role: 'OWNER', organization: { create: { name: `Entreprise de ${givenName || name}` } } },
+      data: { email, name, googleId: sub, avatarUrl: picture, emailVerifiedAt: new Date(), role: 'OWNER', organization: { create: { name: `Entreprise de ${givenName || name}` } } },
       select: authUserSelect,
     });
   }
@@ -113,7 +162,8 @@ export class AuthService {
         });
         if (!count) throw new NotFoundException('Invitation invalide ou expirée');
         const { organizationId, email, role } = await tx.invitation.findUniqueOrThrow({ where: { tokenHash } });
-        return tx.user.create({ data: { organizationId, email, role, name, passwordHash }, select: authUserSelect });
+        // Le lien d'invitation est arrivé à cette adresse : elle est confirmée.
+        return tx.user.create({ data: { organizationId, email, role, name, passwordHash, emailVerifiedAt: new Date() }, select: authUserSelect });
       });
     } catch (e) {
       if (isUniqueViolation(e)) throw new ConflictException('Un compte existe déjà avec cet email');

@@ -33,6 +33,9 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export const resetPasswordSchema = z.object({ token: z.string().min(1).max(128), newPassword: passwordSchema });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
+export const verifyEmailSchema = z.object({ token: z.string().min(1).max(128) });
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
+
 export const updateMemberRoleSchema = z.object({ role: roleSchema });
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 
@@ -42,5 +45,7 @@ export const authUserSchema = z.object({
   name: z.string(),
   role: roleSchema,
   organizationId: z.string(),
+  // Date côté API, chaîne ISO une fois sérialisée : le front ne teste que null / non null.
+  emailVerifiedAt: z.date().nullable(),
 });
 export type AuthUser = z.infer<typeof authUserSchema>;

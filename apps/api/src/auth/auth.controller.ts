@@ -8,12 +8,14 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  verifyEmailSchema,
   type AcceptInvitationInput,
   type AuthUser,
   type ForgotPasswordInput,
   type LoginInput,
   type RegisterInput,
   type ResetPasswordInput,
+  type VerifyEmailInput,
 } from '@telio/shared';
 import { CurrentUser, Public } from './auth.decorators.js';
 import { SESSION_COOKIE, SESSION_TTL_SECONDS } from './auth.constants.js';
@@ -69,6 +71,21 @@ export class AuthController {
   @HttpCode(204)
   resetPassword(@Body({ schema: resetPasswordSchema }) body: ResetPasswordInput): Promise<void> {
     return this.auth.resetPassword(body);
+  }
+
+  @Public()
+  @Post('verify-email')
+  @HttpCode(204)
+  verifyEmail(@Body({ schema: verifyEmailSchema }) body: VerifyEmailInput): Promise<void> {
+    return this.auth.verifyEmail(body);
+  }
+
+  /** Chaque appel envoie un email : limité comme forgot-password. */
+  @Post('resend-verification')
+  @UseGuards(ThrottlerGuard)
+  @HttpCode(204)
+  resendVerification(@CurrentUser() user: AuthUser): Promise<void> {
+    return this.auth.resendVerification(user);
   }
 
   /** Le front n'affiche « Continuer avec Google » que si les clés sont configurées. */

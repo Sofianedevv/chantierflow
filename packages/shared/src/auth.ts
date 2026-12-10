@@ -27,6 +27,12 @@ export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
 export const acceptInvitationSchema = z.object({ name: nameSchema, password: passwordSchema });
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
 
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object({ token: z.string().min(1).max(128), newPassword: passwordSchema });
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
 export const updateMemberRoleSchema = z.object({ role: roleSchema });
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 

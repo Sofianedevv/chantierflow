@@ -4,3 +4,4 @@ export const SESSION_TTL_SECONDS = 8 * 60 * 60;
 export const MAX_ACTIVE_DEMOS = 500;
 /** Démos par IP : de quoi relancer quelques fois, pas de quoi saturer MAX_ACTIVE_DEMOS seul. */
 export const DEMO_THROTTLE = { limit: 5, ttl: 60 * 60 * 1000 };
+export const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;

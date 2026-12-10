@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { MailService } from '../common/mail/mail.service.js';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthController } from './auth.controller.js';
 import { DEMO_THROTTLE, SESSION_TTL_SECONDS } from './auth.constants.js';
@@ -10,7 +11,7 @@ import { RolesGuard } from './roles.guard.js';
 
 @Module({
   imports: [
-    // Pas de garde globale : seul POST /auth/demo est limité (@UseGuards(ThrottlerGuard)). Stockage en mémoire, par instance.
+    // Pas de garde globale : seuls POST /auth/demo et /auth/forgot-password sont limités (@UseGuards(ThrottlerGuard)). Stockage en mémoire, par instance.
     ThrottlerModule.forRoot([DEMO_THROTTLE]),
     JwtModule.registerAsync({
       useFactory: () => {
@@ -23,6 +24,7 @@ import { RolesGuard } from './roles.guard.js';
   controllers: [AuthController],
   providers: [
     AuthService,
+    MailService,
     // Ordre significatif : authentification puis rôles, sur toutes les routes.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { StorageDisk } from '@nestjs/storage';
 import { DEMO_THROTTLE } from '../src/auth/auth.constants.js';
+import { MailService } from '../src/common/mail/mail.service.js';
 import { purgeOrganizations } from '../src/demo/demo-data.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { inviteMember } from './invite.js';
@@ -241,5 +242,32 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
     const updated = await a.agent.post(`/interventions/${intervention.id}/notes`).send({ text: 'ajout' }).expect(201);
     expect((updated.body as { notes: { content: string }[] }).notes.map((n) => n.content)).toEqual(['ajout', 'note A']);
     await a.agent.get(`/quotes/${quote.id}`).expect(200);
+  });
+
+  it('mot de passe oublié : réponse identique, lien à usage unique, lien expiré refusé', async () => {
+    const send = vi.spyOn(MailService.prototype, 'send');
+    const { user } = await registerOrg('reset');
+    const forgot = async (address: string) => (await request(app.getHttpServer()).post('/auth/forgot-password').send({ email: address }).expect(200)).body as unknown;
+    const tokenSent = () => (send.mock.lastCall![0].text.match(/token=([\w-]+)/) ?? [])[1];
+
+    // Même réponse pour un email inconnu : seul l'email existant déclenche un envoi.
+    expect(await forgot(email('inconnu'))).toEqual(await forgot(user.email.toUpperCase()));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.lastCall![0].to).toBe(user.email);
+    const token = tokenSent();
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(stored.passwordResetTokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored.passwordResetTokenHash).not.toContain(token);
+
+    const reset = (t: string) => request(app.getHttpServer()).post('/auth/reset-password').send({ token: t, newPassword: 'nouveau-mdp-e2e' });
+    await reset(token).expect(204);
+    await request(app.getHttpServer()).post('/auth/login').send({ email: user.email, password }).expect(401);
+    await request(app.getHttpServer()).post('/auth/login').send({ email: user.email, password: 'nouveau-mdp-e2e' }).expect(200);
+    expect((await reset(token).expect(400)).body).toMatchObject({ message: 'Lien de réinitialisation invalide ou expiré' });
+
+    await forgot(user.email);
+    await prisma.user.update({ where: { id: user.id }, data: { passwordResetExpiresAt: new Date(Date.now() - 1000) } });
+    await reset(tokenSent()).expect(400);
+    send.mockRestore();
   });
 });

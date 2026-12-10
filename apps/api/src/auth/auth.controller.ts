@@ -4,12 +4,16 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   acceptInvitationSchema,
+  forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
   type AcceptInvitationInput,
   type AuthUser,
+  type ForgotPasswordInput,
   type LoginInput,
   type RegisterInput,
+  type ResetPasswordInput,
 } from '@chantierflow/shared';
 import { CurrentUser, Public } from './auth.decorators.js';
 import { SESSION_COOKIE, SESSION_TTL_SECONDS } from './auth.constants.js';
@@ -48,6 +52,23 @@ export class AuthController {
   @HttpCode(200)
   async demo(@Res({ passthrough: true }) res: unknown) {
     return this.startSession(res, await this.auth.demo());
+  }
+
+  /** Même réponse que le compte existe ou non. Limité par IP : chaque appel peut envoyer un email. */
+  @Public()
+  @Post('forgot-password')
+  @UseGuards(ThrottlerGuard)
+  @HttpCode(200)
+  async forgotPassword(@Body({ schema: forgotPasswordSchema }) body: ForgotPasswordInput) {
+    await this.auth.forgotPassword(body);
+    return { message: 'Si un compte existe avec cette adresse, un lien de réinitialisation a été envoyé' };
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(204)
+  resetPassword(@Body({ schema: resetPasswordSchema }) body: ResetPasswordInput): Promise<void> {
+    return this.auth.resetPassword(body);
   }
 
   /** Le front n'affiche « Continuer avec Google » que si les clés sont configurées. */

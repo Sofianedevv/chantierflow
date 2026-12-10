@@ -1,5 +1,6 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -53,6 +54,7 @@ export function LoginForm() {
         <div>
           <label className="label" htmlFor="password">Mot de passe</label>
           <input id="password" type="password" autoComplete="current-password" className="input" {...register("password")} />
+          <Link href="/forgot-password" className="mt-1 inline-block text-sm text-slate-600 hover:text-slate-900 hover:underline">Mot de passe oublié ?</Link>
         </div>
         <button className="btn" aria-busy={formState.isSubmitting} disabled={formState.isSubmitting}>Se connecter</button>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

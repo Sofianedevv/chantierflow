@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { StorageDisk } from '@nestjs/storage';
-import type { AcceptInvitationInput, AuthUser, LoginInput, RegisterInput } from '@chantierflow/shared';
+import type { AcceptInvitationInput, AuthUser, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from '@chantierflow/shared';
+import { MailService } from '../common/mail/mail.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { hashInvitationToken } from '../team/invitation-token.js';
+import { hashInvitationToken, newInvitationToken } from '../team/invitation-token.js';
 import { DEMO_TTL_MS, purgeOrganizations, seedDemoOrganization } from '../demo/demo-data.js';
-import { MAX_ACTIVE_DEMOS } from './auth.constants.js';
+import { MAX_ACTIVE_DEMOS, PASSWORD_RESET_TTL_MS } from './auth.constants.js';
 import type { GoogleProfile } from './google-oauth.js';
 import { hashPassword, verifyPassword } from './password.js';
 
@@ -31,6 +32,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly disk: StorageDisk,
+    private readonly mail: MailService,
   ) {}
 
   async register({ organizationName, siret, name, email, password }: RegisterInput): Promise<AuthUser> {
@@ -117,6 +119,37 @@ export class AuthService {
       if (isUniqueViolation(e)) throw new ConflictException('Un compte existe déjà avec cet email');
       throw e;
     }
+  }
+
+  /** Silencieux si l'email est inconnu ou de démo : l'appelant répond toujours la même chose (pas d'énumération). */
+  async forgotPassword({ email }: ForgotPasswordInput): Promise<void> {
+    const token = newInvitationToken();
+    const { count } = await this.prisma.user.updateMany({
+      where: { email, organization: { demoExpiresAt: null } },
+      data: { passwordResetTokenHash: hashInvitationToken(token), passwordResetExpiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS) },
+    });
+    if (!count) return;
+    // Non attendu : la durée de la réponse ne doit pas révéler qu'un email part.
+    void this.mail.send({
+      to: email,
+      subject: 'Réinitialisation de votre mot de passe ChantierFlow',
+      text: [
+        'Bonjour,',
+        '',
+        `Choisissez un nouveau mot de passe ici : ${process.env.WEB_URL ?? 'http://localhost:3000'}/reset-password?token=${token}`,
+        '',
+        "Ce lien est valable 1 heure et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez cet email.",
+      ].join('\n'),
+    });
+  }
+
+  /** Usage unique : la même requête vérifie le lien, change le mot de passe et efface le lien. */
+  async resetPassword({ token, newPassword }: ResetPasswordInput): Promise<void> {
+    const { count } = await this.prisma.user.updateMany({
+      where: { passwordResetTokenHash: hashInvitationToken(token), passwordResetExpiresAt: { gt: new Date() } },
+      data: { passwordHash: await hashPassword(newPassword), passwordResetTokenHash: null, passwordResetExpiresAt: null },
+    });
+    if (!count) throw new BadRequestException('Lien de réinitialisation invalide ou expiré');
   }
 
   signToken(user: AuthUser): Promise<string> {

@@ -8,6 +8,7 @@ import {
   type MarkInvoicePaidInput,
 } from '@telio/shared';
 import type { Prisma } from '../generated/prisma/client.js';
+import { renderTelioEmail } from '../common/mail/mail-template.js';
 import { MailService } from '../common/mail/mail.service.js';
 import { buildSnapshot, snapshotQuoteInclude, type CommercialDocumentSnapshot } from '../common/pdf/commercial-document.js';
 import { eur, loadLogo, renderCommercialPdf } from '../common/pdf/commercial-document.pdf.js';
@@ -106,17 +107,18 @@ export class InvoicesService implements OnModuleInit, OnModuleDestroy {
     const sent = await this.mail.send({
       to: client.email,
       subject: `Relance : facture ${reference} - ${invoice.organization.name}`,
-      text: [
-        `Bonjour ${client.name},`,
-        '',
-        `Sauf erreur de notre part, la facture ${reference} (« ${invoice.quote.title} ») d'un montant de ${eur(invoice.amountDueCents)} ` +
-          (invoice.dueAt ? `${overdue ? 'était' : 'est'} payable avant le ${day(invoice.dueAt)}` : 'reste à régler') +
-          ' et nous n’avons pas encore reçu son règlement.',
-        '',
-        'Si le paiement a été effectué entre-temps, merci de ne pas tenir compte de ce message.',
-        '',
-        invoice.organization.name,
-      ].join('\n'),
+      ...renderTelioEmail({
+        badge: 'Relance de paiement',
+        title: `Facture ${reference}`,
+        greeting: `Bonjour ${client.name},`,
+        paragraphs: [
+          `Sauf erreur de notre part, la facture ${reference} (« ${invoice.quote.title} ») d'un montant de ${eur(invoice.amountDueCents)} ` +
+            (invoice.dueAt ? `${overdue ? 'était' : 'est'} payable avant le ${day(invoice.dueAt)}` : 'reste à régler') +
+            ' et nous n’avons pas encore reçu son règlement.',
+        ],
+        notes: ['Si le paiement a été effectué entre-temps, merci de ne pas tenir compte de ce message.'],
+        signature: invoice.organization.name,
+      }),
     });
     if (!sent) throw new ServiceUnavailableException("La relance n'a pas pu être envoyée, réessayez plus tard");
     await this.prisma.invoice.update({ where: { id }, data: { reminderCount: { increment: 1 }, lastReminderAt: new Date() } });

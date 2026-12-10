@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser, CreateInvitationInput, Role } from '@telio/shared';
 import { authUserSelect } from '../auth/auth.service.js';
+import { renderTelioEmail } from '../common/mail/mail-template.js';
 import { MailService } from '../common/mail/mail.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -42,14 +43,14 @@ export class TeamService {
     const emailSent = await this.mail.send({
       to: email,
       subject: `Invitation à rejoindre ${organization.name} sur Telio`,
-      text: [
-        'Bonjour,',
-        '',
-        `${organization.name} vous invite à rejoindre son équipe sur Telio en tant que ${roleLabels[role]}.`,
-        `Choisissez votre mot de passe ici : ${url}`,
-        '',
-        `Ce lien personnel est valable jusqu'au ${expiresAt.toLocaleDateString('fr-FR')}.`,
-      ].join('\n'),
+      ...renderTelioEmail({
+        badge: 'Espace Artisan',
+        title: `Rejoignez ${organization.name}`,
+        greeting: 'Bonjour,',
+        paragraphs: [`${organization.name} vous invite à rejoindre son équipe sur Telio en tant que ${roleLabels[role]}.`],
+        cta: { label: 'Choisir mon mot de passe', url },
+        notes: [`Ce lien personnel est valable jusqu'au ${expiresAt.toLocaleDateString('fr-FR')}.`, "Si vous n'attendiez pas cette invitation, vous pouvez ignorer cet e-mail."],
+      }),
     });
     return { url, expiresAt, emailSent };
   }

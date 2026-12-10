@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { JwtService } from '@nestjs/jwt';
 import { StorageDisk } from '@nestjs/storage';
 import type { AcceptInvitationInput, AuthUser, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput, VerifyEmailInput } from '@telio/shared';
+import { renderTelioEmail } from '../common/mail/mail-template.js';
 import { MailService } from '../common/mail/mail.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
@@ -85,17 +86,18 @@ export class AuthService {
     return this.mail.send({
       to: email,
       subject: 'Bienvenue sur Telio : confirmez votre adresse email',
-      text: [
-        `Bonjour ${name},`,
-        '',
-        'Bienvenue sur Telio ! Votre compte est prêt : devis, chantiers et factures vous attendent dans votre tableau de bord.',
-        '',
-        `Pour confirmer votre adresse email, ouvrez ce lien : ${process.env.WEB_URL ?? 'http://localhost:3000'}/verify-email?token=${token}`,
-        '',
-        "Ce lien est valable 24 heures. Si vous n'êtes pas à l'origine de cette inscription, ignorez cet email.",
-        '',
-        "L'équipe Telio",
-      ].join('\n'),
+      ...renderTelioEmail({
+        badge: 'Espace Artisan',
+        title: 'Bienvenue sur Telio',
+        greeting: `Bonjour ${name},`,
+        paragraphs: [
+          'Votre compte est prêt : devis, chantiers et factures vous attendent dans votre tableau de bord.',
+          'Pour bien démarrer :',
+        ],
+        steps: ['Complétez le profil de votre entreprise', 'Créez votre premier devis', 'Encaissez vos factures en ligne'],
+        cta: { label: 'Confirmer mon adresse e-mail', url: `${process.env.WEB_URL ?? 'http://localhost:3000'}/verify-email?token=${token}` },
+        notes: ['Ce lien est valable 24 heures.', "Si vous n'êtes pas à l'origine de cette inscription, vous pouvez ignorer cet e-mail."],
+      }),
     });
   }
 
@@ -183,13 +185,14 @@ export class AuthService {
     void this.mail.send({
       to: email,
       subject: 'Réinitialisation de votre mot de passe Telio',
-      text: [
-        'Bonjour,',
-        '',
-        `Choisissez un nouveau mot de passe ici : ${process.env.WEB_URL ?? 'http://localhost:3000'}/reset-password?token=${token}`,
-        '',
-        "Ce lien est valable 1 heure et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez cet email.",
-      ].join('\n'),
+      ...renderTelioEmail({
+        badge: 'Notification sécurisée',
+        title: 'Réinitialisation de votre mot de passe',
+        greeting: 'Bonjour,',
+        paragraphs: ['Vous avez demandé à changer le mot de passe de votre compte Telio.'],
+        cta: { label: 'Choisir un nouveau mot de passe', url: `${process.env.WEB_URL ?? 'http://localhost:3000'}/reset-password?token=${token}` },
+        notes: ["Ce lien est valable 1 heure et ne sert qu'une fois.", "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail."],
+      }),
     });
   }
 

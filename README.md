@@ -11,12 +11,12 @@ ChantierFlow réunit tout le cycle dans un seul outil :
 - **Devis** avec lignes main-d'œuvre / fournitures, remises, multi-taux de TVA, catalogue de prestations et PDF.
 - **Portail client** par lien signé : consultation, signature ou refus du devis, paiement de l'acompte par carte (Stripe), téléchargement des PDF.
 - **Terrain** : interventions planifiées, journal de chantier, photos avant/après, procès-verbal de réception signé.
-- **Facturation** : facture générée depuis le devis (acompte déduit), avoirs, numérotation continue, suivi des encaissements.
-- **Équipe** : rôles patron (`OWNER`) et compagnon (`COLLABORATOR`), invitations par email.
+- **Facturation** : facture générée depuis le devis (acompte déduit), avoirs, numérotation continue, suivi des encaissements, PDF Factur-X (EN 16931) et transmission à une Plateforme Agréée (B2Brouter) pour la facturation électronique.
+- **Équipe** : rôles patron (`OWNER`) et compagnon (`COLLABORATOR`), invitations par email, connexion par mot de passe ou « Continuer avec Google ».
 
 ## Démo en 1 clic
 
-Le bouton « Tester la démo » de la page d'accueil appelle `POST /auth/demo` : l'API crée une **organisation jetable** pour le visiteur, avec clients, devis à tous les stades, factures et chantiers, puis ouvre une session. Chaque visiteur a ses propres données, sans interférence. Elles expirent au bout de 24 h et sont purgées (données et fichiers) à l'appel suivant ou par `npm run demo:reset -w @chantierflow/api`. L'endpoint est limité par IP, avec un plafond global de démos actives.
+Le bouton « Tester la démo (1 clic) » de la page d'accueil appelle `POST /auth/demo` : l'API crée une **organisation jetable** pour le visiteur, avec clients, devis à tous les stades, factures et chantiers, puis ouvre une session. Chaque visiteur a ses propres données, sans interférence. Elles expirent au bout de 24 h et sont purgées (données et fichiers) à l'appel suivant ou par `npm run demo:reset -w @chantierflow/api`. L'endpoint est limité par IP, avec un plafond global de démos actives.
 
 ## Architecture
 
@@ -91,6 +91,8 @@ API, `apps/api/.env` (modèle commenté : `apps/api/.env.example`) :
 | `SEED_PASSWORD` | non | Mot de passe des comptes du seed (`chantierflow`) |
 | `RESEND_API_KEY`, `MAIL_FROM` | non | Envoi des emails ; sans clé, ils sont écrits dans la console |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | non | Paiement d'acompte par carte ; en local : `stripe listen --forward-to localhost:3001/webhooks/stripe` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | non | « Continuer avec Google » ; sans ID ni secret, le bouton est désactivé. URI de redirection par défaut : `WEB_URL` + `/api/auth/google/callback` |
+| `B2BROUTER_API_KEY`, `B2BROUTER_API_URL`, `B2BROUTER_ACCOUNT_ID` | non | Transmission des factures électroniques ; sans clé, une Plateforme Agréée de démo répond sans appel réseau |
 | `STORAGE_ROOT` | non | Dossier du stockage local (`apps/api/uploads`) |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | non | Stockage S3 / R2 à la place du disque local |
 | `TEST_DATABASE_URL` | non | Base des tests e2e (par défaut `<base>_test`, son nom doit finir par `_test`) |

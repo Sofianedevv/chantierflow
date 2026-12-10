@@ -9,7 +9,7 @@ import {
   type CreateQuoteInput,
   type RecordDepositInput,
   type UpdateQuoteInput,
-} from '@chantierflow/shared';
+} from '@telio/shared';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { pdfFile } from '../common/pdf/commercial-document.pdf.js';
 import { Role } from '../generated/prisma/enums.js';

@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Copy, UserMinus, UserPlus, X } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { createInvitationSchema, type CreateInvitationInput, type Role } from "@chantierflow/shared";
+import { createInvitationSchema, type CreateInvitationInput, type Role } from "@telio/shared";
 import { Drawer } from "@/components/Drawer";
 import { Loading, StatusBadge } from "@/components/States";
 import { useApi } from "@/hooks/useApi";

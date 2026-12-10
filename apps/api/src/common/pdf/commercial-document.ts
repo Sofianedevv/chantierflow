@@ -1,4 +1,4 @@
-import { computeQuoteTotals, type ClientType, type QuoteTotals } from '@chantierflow/shared';
+import { computeQuoteTotals, type ClientType, type QuoteTotals } from '@telio/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 
 /** Tout ce qu'un devis ou une facture affiche ; figé tel quel dans Invoice.snapshot à l'émission. */

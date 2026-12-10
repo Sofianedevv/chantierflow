@@ -7,7 +7,7 @@ import {
   type OrganizationSettingsInput,
   type RequestLogoUploadInput,
   type SetLogoInput,
-} from '@chantierflow/shared';
+} from '@telio/shared';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { Role } from '../generated/prisma/enums.js';
 import { OrganizationService } from './organization.service.js';

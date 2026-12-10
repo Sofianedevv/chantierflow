@@ -1,4 +1,4 @@
-import type { InvoiceKind } from '@chantierflow/shared';
+import type { InvoiceKind } from '@telio/shared';
 import { paymentTerms, type CommercialDocumentSnapshot } from '../common/pdf/commercial-document.js';
 
 /** Profil EN 16931 (« COMFORT ») de Factur-X 1.0 : en-tête, lignes et ventilation de TVA complètes. */

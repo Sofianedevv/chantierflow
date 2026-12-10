@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import type { AuthUser } from '@chantierflow/shared';
+import type { AuthUser } from '@telio/shared';
 
 export const tokenOf = (url: string) => url.split('/invitation/')[1];
 

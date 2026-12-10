@@ -5,13 +5,13 @@ services:
     image: postgres:19-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: chantierflow
+      POSTGRES_USER: telio
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      POSTGRES_DB: chantierflow
+      POSTGRES_DB: telio
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U chantierflow"]
+      test: ["CMD-SHELL", "pg_isready -U telio"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -26,7 +26,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://chantierflow:${POSTGRES_PASSWORD}@postgres:5432/chantierflow?schema=public
+      DATABASE_URL: postgresql://telio:${POSTGRES_PASSWORD}@postgres:5432/telio?schema=public
       JWT_SECRET: ${JWT_SECRET:?}
       WEB_URL: ${WEB_URL:-http://localhost:3000}
       TRUST_PROXY: ${TRUST_PROXY:-}
@@ -34,7 +34,7 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      MAIL_FROM: ${MAIL_FROM:-ChantierFlow <onboarding@resend.dev>}
+      MAIL_FROM: ${MAIL_FROM:-Telio <onboarding@resend.dev>}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       B2BROUTER_API_KEY: ${B2BROUTER_API_KEY:-}

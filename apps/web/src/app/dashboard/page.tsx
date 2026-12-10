@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ArrowRight, HardHat, Receipt, Send, Wallet } from "lucide-react";
-import { canTransitionQuote, type QuoteStatus } from "@chantierflow/shared";
+import { canTransitionQuote, type QuoteStatus } from "@telio/shared";
 import { NewQuoteButton, QuoteTable } from "@/components/QuoteTable";
 import { Empty, ErrorNote, Loading } from "@/components/States";
 import { useApi } from "@/hooks/useApi";

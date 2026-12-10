@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { StorageDisk } from '@nestjs/storage';
 import Stripe from 'stripe';
-import { InvalidQuoteTransitionError, transitionQuote, type DeclineQuoteInput, type SignQuoteInput } from '@chantierflow/shared';
+import { InvalidQuoteTransitionError, transitionQuote, type DeclineQuoteInput, type SignQuoteInput } from '@telio/shared';
 import { withPhotoUrls } from '../interventions/photo-urls.js';
 import { MailService } from '../common/mail/mail.service.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';

@@ -1,4 +1,4 @@
-import type { ClientType, DepositMethod, InterventionStatus, QuoteStatus } from "@chantierflow/shared";
+import type { ClientType, DepositMethod, InterventionStatus, QuoteStatus } from "@telio/shared";
 import type { Invoice } from "@/lib/types";
 
 export const quoteStatusLabels: Record<QuoteStatus, string> = {

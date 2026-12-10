@@ -10,7 +10,7 @@ if (!process.env.TEST_DATABASE_URL) url.pathname += '_test';
 if (!url.pathname.endsWith('_test')) throw new Error(`Base e2e refusée (${url.pathname}) : son nom doit finir par _test`);
 Object.assign(process.env, {
   DATABASE_URL: url.toString(),
-  STORAGE_ROOT: join(tmpdir(), `chantierflow-e2e-${process.pid}`),
+  STORAGE_ROOT: join(tmpdir(), `telio-e2e-${process.pid}`),
   S3_BUCKET: '',
   RESEND_API_KEY: '',
   B2BROUTER_API_KEY: '',

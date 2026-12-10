@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Health } from '@chantierflow/shared';
+import type { Health } from '@telio/shared';
 
 @Injectable()
 export class AppService {

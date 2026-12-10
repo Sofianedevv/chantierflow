@@ -1,4 +1,4 @@
-import type { AuthUser, ClientType, DepositMethod, EInvoiceStatus, InvoiceKind, QuoteItemType, QuoteStatus } from "@chantierflow/shared";
+import type { AuthUser, ClientType, DepositMethod, EInvoiceStatus, InvoiceKind, QuoteItemType, QuoteStatus } from "@telio/shared";
 
 export type Client = { id: string; name: string; type?: ClientType; siret?: string | null; eInvoiceAddress?: string | null; email?: string | null; phone?: string | null; address?: string | null };
 export type QuoteItem = { type: QuoteItemType; label: string; quantityMilli: number; unitPriceCents: number; vatRateBp: number; discountBp: number; totalHtCents?: number };

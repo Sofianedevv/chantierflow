@@ -2,7 +2,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { signReceptionSchema, type SignReceptionInput } from "@chantierflow/shared";
+import { signReceptionSchema, type SignReceptionInput } from "@telio/shared";
 
 /** Fin de travaux signée sur place, sur le téléphone de l'artisan : le client tape son nom et coche. */
 export function ReceptionForm({ onSign, disabled }: { onSign: (body: SignReceptionInput) => Promise<unknown>; disabled: boolean }) {

@@ -6,7 +6,7 @@ import {
   transitionQuote,
   type InvoiceKind,
   type MarkInvoicePaidInput,
-} from '@chantierflow/shared';
+} from '@telio/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { MailService } from '../common/mail/mail.service.js';
 import { buildSnapshot, snapshotQuoteInclude, type CommercialDocumentSnapshot } from '../common/pdf/commercial-document.js';

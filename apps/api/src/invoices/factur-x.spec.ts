@@ -1,5 +1,5 @@
 import { inflateSync } from 'node:zlib';
-import { computeQuoteTotals } from '@chantierflow/shared';
+import { computeQuoteTotals } from '@telio/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CommercialDocumentSnapshot } from '../common/pdf/commercial-document.js';
 import { renderCommercialPdf } from '../common/pdf/commercial-document.pdf.js';

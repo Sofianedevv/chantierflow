@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, Ip, Param, Post, Req, type RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
-import { declineQuoteSchema, signQuoteSchema, type AuthUser, type DeclineQuoteInput, type SignQuoteInput } from '@chantierflow/shared';
+import { declineQuoteSchema, signQuoteSchema, type AuthUser, type DeclineQuoteInput, type SignQuoteInput } from '@telio/shared';
 import { CurrentUser, Public, Roles } from '../auth/auth.decorators.js';
 import { pdfFile } from '../common/pdf/commercial-document.pdf.js';
 import { Role } from '../generated/prisma/enums.js';

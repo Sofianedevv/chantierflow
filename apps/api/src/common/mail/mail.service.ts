@@ -19,7 +19,7 @@ export class MailService {
       return false;
     }
     try {
-      const { error } = await this.resend.emails.send({ from: process.env.MAIL_FROM ?? 'ChantierFlow <onboarding@resend.dev>', ...mail });
+      const { error } = await this.resend.emails.send({ from: process.env.MAIL_FROM ?? 'Telio <onboarding@resend.dev>', ...mail });
       if (!error) return true;
       this.logger.error(`Échec d'envoi Resend : ${error.message}`);
     } catch (e) {

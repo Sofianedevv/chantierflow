@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { StorageDisk } from '@nestjs/storage';
-import type { AcceptInvitationInput, AuthUser, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from '@chantierflow/shared';
+import type { AcceptInvitationInput, AuthUser, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from '@telio/shared';
 import { MailService } from '../common/mail/mail.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
@@ -132,7 +132,7 @@ export class AuthService {
     // Non attendu : la durée de la réponse ne doit pas révéler qu'un email part.
     void this.mail.send({
       to: email,
-      subject: 'Réinitialisation de votre mot de passe ChantierFlow',
+      subject: 'Réinitialisation de votre mot de passe Telio',
       text: [
         'Bonjour,',
         '',

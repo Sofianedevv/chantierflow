@@ -2,7 +2,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { registerSchema, type AuthUser, type RegisterInput } from "@chantierflow/shared";
+import { registerSchema, type AuthUser, type RegisterInput } from "@telio/shared";
 import { api } from "@/lib/api";
 
 /** Crée l'entreprise et son compte patron ; l'API ouvre aussitôt la session. */

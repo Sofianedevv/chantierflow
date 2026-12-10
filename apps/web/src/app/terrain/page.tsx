@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, MapPin } from "lucide-react";
-import { interventionStatusOf } from "@chantierflow/shared";
+import { interventionStatusOf } from "@telio/shared";
 import { Empty, ErrorNote, Loading, StatusBadge } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
 import { date } from "@/lib/api";

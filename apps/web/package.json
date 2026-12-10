@@ -1,5 +1,5 @@
 {
-  "name": "@chantierflow/web",
+  "name": "@telio/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,7 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@chantierflow/shared": "^0.0.1",
+    "@telio/shared": "^0.0.1",
     "@hookform/resolvers": "^7.0.12",
     "lucide-react": "^1.89.0",
     "next": "16.5.1",

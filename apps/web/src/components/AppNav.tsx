@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Building2, Contact, FileText, HardHat, LayoutDashboard, UsersRound, type LucideIcon } from "lucide-react";
-import type { AuthUser } from "@chantierflow/shared";
+import type { AuthUser } from "@telio/shared";
 import { LogoutButton } from "@/components/LogoutButton";
 import { StatusBadge } from "@/components/States";
 import { useApi } from "@/hooks/useApi";

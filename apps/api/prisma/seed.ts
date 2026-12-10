@@ -6,7 +6,7 @@ import { PrismaClient } from '../src/generated/prisma/client.js';
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 const disk = createStorageOptions().disks?.files;
-const PASSWORD = process.env.SEED_PASSWORD ?? 'chantierflow';
+const PASSWORD = process.env.SEED_PASSWORD ?? 'telio';
 
 async function main() {
   if (!disk) throw new Error('Disque de stockage "files" introuvable');

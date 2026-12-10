@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
-import { loginSchema, type AuthUser, type LoginInput } from "@chantierflow/shared";
+import { loginSchema, type AuthUser, type LoginInput } from "@telio/shared";
 import { DemoButton } from "@/components/DemoButton";
 import { GoogleButton } from "@/components/GoogleButton";
 import { RegisterForm } from "@/components/RegisterForm";

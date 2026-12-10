@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { CatalogItemInput } from '@chantierflow/shared';
+import type { CatalogItemInput } from '@telio/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const itemSelect = { id: true, type: true, label: true, unitPriceCents: true, vatRateBp: true } as const;

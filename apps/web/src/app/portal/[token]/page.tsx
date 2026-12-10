@@ -11,7 +11,7 @@ export default function PortalPage({ params, searchParams }: PageProps<"/portal/
       <Suspense fallback={<Loading />}>
         <ClientPortal params={params} searchParams={searchParams} />
       </Suspense>
-      <p className="mt-10 text-center text-xs text-slate-600">Document transmis via ChantierFlow</p>
+      <p className="mt-10 text-center text-xs text-slate-600">Document transmis via Telio</p>
     </main>
   );
 }

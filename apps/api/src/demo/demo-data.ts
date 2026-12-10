@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { StorageDisk } from '@nestjs/storage';
-import { computeQuoteTotals, transitionQuote, type QuoteItemInput, type QuoteStatus } from '@chantierflow/shared';
+import { computeQuoteTotals, transitionQuote, type QuoteItemInput, type QuoteStatus } from '@telio/shared';
 import { hashPassword } from '../auth/password.js';
 import { buildSnapshot, snapshotQuoteInclude } from '../common/pdf/commercial-document.js';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';

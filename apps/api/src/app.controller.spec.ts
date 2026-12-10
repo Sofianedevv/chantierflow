@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { healthSchema } from '@chantierflow/shared';
+import { healthSchema } from '@telio/shared';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 

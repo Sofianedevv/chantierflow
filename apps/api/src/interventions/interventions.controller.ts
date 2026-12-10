@@ -11,7 +11,7 @@ import {
   type RequestPhotoUploadInput,
   type SignReceptionInput,
   type UpdateInterventionStatusInput,
-} from '@chantierflow/shared';
+} from '@telio/shared';
 import { CurrentUser } from '../auth/auth.decorators.js';
 import { InterventionsService } from './interventions.service.js';
 

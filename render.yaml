@@ -1,0 +1,61 @@
+# Blueprint Render : PostgreSQL + API + Web, construits depuis les Dockerfiles du monorepo.
+# Les variables `sync: false` sont demandées dans le dashboard à la création. Pas de disque persistant :
+# renseigner S3/R2 pour les photos. Déploiement déclenché par la CI (deploy hooks), d'où autoDeployTrigger: off.
+databases:
+  - name: chantierflow-db
+    databaseName: chantierflow
+    user: chantierflow
+
+services:
+  - type: web
+    name: chantierflow-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: chantierflow-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: WEB_URL # URL publique du front, ex. https://chantierflow-web.onrender.com
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+
+  - type: web
+    name: chantierflow-web
+    runtime: docker
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    autoDeployTrigger: "off"
+    envVars:
+      # Passée en build arg par Render : figée dans les rewrites /api/* au build.
+      - key: API_URL # ex. https://chantierflow-api.onrender.com
+        sync: false

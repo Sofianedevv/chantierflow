@@ -99,6 +99,15 @@ API, `apps/api/.env` (modèle commenté : `apps/api/.env.example`) :
 
 Web : `API_URL` (non requise, http://localhost:3001 par défaut), cible de la réécriture `/api/*`. Elle est lue **au moment de `next build`** et doit donc être définie avant le build de production.
 
+## Déploiement
+
+Deux images construites depuis la racine du monorepo : `apps/api/Dockerfile` (applique `prisma migrate deploy` au démarrage, puis lance l'API) et `apps/web/Dockerfile` (serveur Next.js `standalone`, `API_URL` passée en build arg). Le navigateur ne parle qu'au front, qui relaie `/api/*` vers l'API : pas de `NEXT_PUBLIC_*` ni de CORS à régler.
+
+- **Serveur unique** : créer un `.env` à la racine (`POSTGRES_PASSWORD`, `JWT_SECRET`, `WEB_URL` et les clés optionnelles du tableau ci-dessus), puis `docker compose -f docker-compose.prod.yml up -d --build`. Les photos sont gardées dans un volume si S3 n'est pas configuré.
+- **Render** : `render.yaml` décrit la base, l'API et le front (New > Blueprint). Renseigner `WEB_URL` côté API et `API_URL` (URL publique de l'API) côté web, plus S3/R2 : les services Render n'ont pas de disque persistant.
+
+La CI construit les deux images à chaque push et pull request. Sur `main`, le job `deploy` appelle les deploy hooks Render des secrets `DEPLOY_HOOK_API_URL` et `DEPLOY_HOOK_WEB_URL`, et ne fait rien tant qu'ils ne sont pas définis.
+
 ## Qualité
 
 ```bash

@@ -38,3 +38,33 @@ jobs:
       - run: npm run db:seed -w @chantierflow/api && npm run db:seed -w @chantierflow/api
       # Base dédiée ci_test créée, migrée puis vidée par test/global-setup.ts (pas de seed nécessaire).
       - run: npm run test:e2e -w @chantierflow/api
+
+  docker:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [api, web]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # Vérifie seulement que l'image se construit (pas de push).
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,scope=${{ matrix.app }},mode=max
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, docker]
+    runs-on: ubuntu-latest
+    env:
+      API_HOOK: ${{ secrets.DEPLOY_HOOK_API_URL }}
+      WEB_HOOK: ${{ secrets.DEPLOY_HOOK_WEB_URL }}
+    steps:
+      # Deploy hooks Render (Settings > Deploy Hook) ; sans secret, l'étape est ignorée et la CI reste verte.
+      - if: env.API_HOOK != ''
+        run: curl -fsS -X POST "$API_HOOK"
+      - if: env.WEB_HOOK != ''
+        run: curl -fsS -X POST "$WEB_HOOK"

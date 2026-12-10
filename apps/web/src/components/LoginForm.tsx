@@ -1,10 +1,11 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { loginSchema, type AuthUser, type LoginInput } from "@chantierflow/shared";
 import { DemoButton } from "@/components/DemoButton";
+import { GoogleButton } from "@/components/GoogleButton";
 import { RegisterForm } from "@/components/RegisterForm";
 import { api } from "@/lib/api";
 
@@ -35,6 +36,13 @@ export function LoginForm() {
             {label}
           </button>
         ))}
+      </div>
+      {/* useSearchParams (erreur OAuth au retour) : seul ce bouton attend l'URL, le reste du formulaire est prérendu. */}
+      <Suspense>
+        <GoogleButton />
+      </Suspense>
+      <div className="flex items-center gap-3 text-sm text-slate-600">
+        <span className="h-px flex-1 bg-slate-300" /> ou <span className="h-px flex-1 bg-slate-300" />
       </div>
       {signup ? <RegisterForm onDone={enter} /> : <form className="flex flex-col gap-4" onSubmit={handleSubmit((v) => run(api<AuthUser>("/auth/login", { json: v })))} noValidate>
         <div>

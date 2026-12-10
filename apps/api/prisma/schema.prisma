@@ -139,7 +139,10 @@ model User {
   organizationId String   @map("organization_id")
   email          String   @unique
   name           String
-  passwordHash   String   @map("password_hash")
+  // Null : compte créé avec Google, sans mot de passe (POST /auth/login le refuse).
+  passwordHash   String?  @map("password_hash")
+  googleId       String?  @unique @map("google_id")
+  avatarUrl      String?  @map("avatar_url")
   role           Role     @default(COLLABORATOR)
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Calculator, Camera, CreditCard, FilePen, FileText, HardHat, Lock, Play, Receipt, Send, Signature, Smartphone, Users, Wallet } from "lucide-react";
+import { ArrowRight, Calculator, Camera, CreditCard, FilePen, FileText, HardHat, Lock, Play, Receipt, Send, ShieldCheck, Signature, Smartphone, Users, Wallet } from "lucide-react";
 import { DemoButton } from "@/components/DemoButton";
 import { HeroPreview } from "@/components/HeroPreview";
 import { Logo } from "@/components/Logo";
@@ -33,7 +33,17 @@ const flow = [
 // Rang dans le décalage (stagger) des apparitions au scroll, lu par [data-reveal] dans globals.css.
 const stagger = (i: number) => ({ "--i": i }) as CSSProperties;
 
-const stack = ["Next.js 16", "NestJS 12", "Prisma 7", "PostgreSQL", "Stripe", "Zod", "Tailwind CSS 4"];
+const footerNav = [
+  { href: "#fonctionnalites", label: "Fonctionnalités" },
+  { href: "#portail", label: "Portail client" },
+  { href: "#flux", label: "Comment ça marche" },
+];
+
+const legal = [
+  { href: "/legal#mentions-legales", label: "Mentions légales" },
+  { href: "/legal#confidentialite", label: "Confidentialité" },
+  { href: "/legal#cgu", label: "CGU" },
+];
 
 function Kicker({ icon: Icon, amber = false }: { icon: typeof Lock; amber?: boolean }) {
   return (
@@ -180,16 +190,38 @@ export default function Home() {
       </main>
 
       <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:justify-between">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-[2fr_1fr_1fr]">
           <div>
             <Logo />
-            <p className="mt-2 max-w-md text-sm text-slate-600">Projet portfolio technique : monorepo TypeScript strict, contrats Zod partagés entre le front et l&apos;API.</p>
+            <p className="mt-3 max-w-sm text-sm text-slate-600">Le logiciel de devis, suivi de chantier et facturation électronique pensé pour les artisans du bâtiment.</p>
+            <span className="badge mt-4 bg-slate-50 text-slate-700 ring-slate-200"><ShieldCheck className="size-3.5 text-brand-600" /> Conforme Factur-X EN 16931</span>
           </div>
-          <ul aria-label="Stack technique" className="flex flex-wrap gap-2">
-            {stack.map((s) => (
-              <li key={s} className="badge bg-slate-50 text-slate-700 ring-slate-200">{s}</li>
-            ))}
-          </ul>
+          <nav aria-label="Produit">
+            <h2 className="text-sm font-semibold text-slate-950">Produit</h2>
+            <ul className="mt-3 flex flex-col gap-2 text-sm text-slate-600">
+              {footerNav.map((n) => (
+                <li key={n.href}><a href={n.href} className="hover:text-slate-950">{n.label}</a></li>
+              ))}
+            </ul>
+          </nav>
+          <nav aria-label="Accès">
+            <h2 className="text-sm font-semibold text-slate-950">Accès</h2>
+            <ul className="mt-3 flex flex-col items-start gap-2 text-sm text-slate-600">
+              <li><Link href="/login" className="hover:text-slate-950">Se connecter</Link></li>
+              <li><Link href="/login#signup" className="hover:text-slate-950">Créer un compte</Link></li>
+              <li><DemoButton className="hover:text-slate-950">Essayer la démo</DemoButton></li>
+            </ul>
+          </nav>
+        </div>
+        <div className="border-t border-slate-200">
+          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-6 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+            <p>© 2026 Telio. Tous droits réservés.</p>
+            <ul className="flex flex-wrap gap-x-5 gap-y-2">
+              {legal.map((l) => (
+                <li key={l.href}><Link href={l.href} className="hover:text-slate-950">{l.label}</Link></li>
+              ))}
+            </ul>
+          </div>
         </div>
       </footer>
     </div>

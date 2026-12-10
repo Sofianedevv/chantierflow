@@ -2,7 +2,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { loginSchema, type AuthUser, type LoginInput } from "@telio/shared";
 import { DemoButton } from "@/components/DemoButton";
@@ -14,6 +14,9 @@ export function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [signup, setSignup] = useState(false);
+  // Lien « Créer un compte » (/login#signup) : le hash n'existe que côté client, d'où l'effet après hydratation.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setSignup(location.hash === "#signup"), []);
   const { register, handleSubmit, formState } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
 
   const enter = (user: AuthUser) => router.push(user.role === "OWNER" ? "/dashboard" : "/terrain");

@@ -95,6 +95,21 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
     expect(await prisma.organization.count()).toBe(before);
   });
 
+  it('inscription : crée Organization + OWNER et ouvre la session aussitôt', async () => {
+    const agent = request.agent(app.getHttpServer());
+    const siret = String(Date.now()).padStart(14, '9'); // SIRET unique en base : différent à chaque exécution
+    const res = await agent
+      .post('/auth/register')
+      .send({ organizationName: 'Org signup', siret, name: 'Patron signup', email: email('signup'), password })
+      .expect(201);
+    expect(res.get('Set-Cookie')?.[0]).toMatch(/^access_token=.+HttpOnly/i);
+    const user = res.body as AuthUser;
+    expect(user).toMatchObject({ role: 'OWNER', email: email('signup') });
+    expect(user).not.toHaveProperty('passwordHash');
+    expect(await prisma.organization.findUniqueOrThrow({ where: { id: user.organizationId } })).toMatchObject({ name: 'Org signup', siret, demoExpiresAt: null });
+    expect((await agent.get('/auth/me').expect(200)).body).toMatchObject(user);
+  });
+
   it('rejette un mauvais mot de passe (401) et un email déjà pris (409)', async () => {
     await registerOrg('dup');
     await request(app.getHttpServer()).post('/auth/login').send({ email: email('dup'), password: 'faux-mdp' }).expect(401);

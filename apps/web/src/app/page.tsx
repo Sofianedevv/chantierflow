@@ -5,6 +5,7 @@ import { ArrowRight, Calculator, Camera, CreditCard, FilePen, FileText, HardHat,
 import { DemoButton } from "@/components/DemoButton";
 import { HeroPreview } from "@/components/HeroPreview";
 import { Logo } from "@/components/Logo";
+import { MobileNav } from "@/components/MobileNav";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { quoteStatusLabels } from "@/lib/labels";
 
@@ -16,6 +17,7 @@ export const metadata: Metadata = {
 const nav = [
   { href: "#fonctionnalites", label: "Fonctionnalités" },
   { href: "#portail", label: "Portail Client" },
+  { href: "#flux", label: "Cycle métier" },
   { href: "#demo", label: "Démo" },
 ];
 
@@ -49,16 +51,17 @@ export default function Home() {
       {/* Sans JavaScript, rien ne doit rester masqué. */}
       <noscript><style>{"[data-reveal]{opacity:1!important;translate:none!important}"}</style></noscript>
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-slate-50/75 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:gap-6">
           <Link href="/" aria-label="ChantierFlow, accueil"><Logo /></Link>
-          <nav aria-label="Sections" className="hidden gap-1 md:flex">
+          <nav aria-label="Sections" className="hidden gap-1 lg:flex">
             {nav.map((n) => (
               <a key={n.href} href={n.href} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200/60 hover:text-slate-950">{n.label}</a>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <Link href="/login" className="btn btn-ghost hidden sm:inline-flex">Se connecter</Link>
-            <DemoButton>Tester la démo<span className="hidden sm:inline">(1&nbsp;clic)</span></DemoButton>
+            <DemoButton className="btn btn-primary whitespace-nowrap max-sm:px-3 max-sm:text-sm">Tester la démo<span className="hidden sm:inline">(1&nbsp;clic)</span></DemoButton>
+            <MobileNav links={nav} />
           </div>
         </div>
       </header>

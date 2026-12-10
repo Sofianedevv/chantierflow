@@ -10,14 +10,14 @@ import {
 import type { Prisma } from '../generated/prisma/client.js';
 import { MailService } from '../common/mail/mail.service.js';
 import { buildSnapshot, snapshotQuoteInclude, type CommercialDocumentSnapshot } from '../common/pdf/commercial-document.js';
-import { eur, renderCommercialPdf } from '../common/pdf/commercial-document.pdf.js';
+import { eur, loadLogo, renderCommercialPdf } from '../common/pdf/commercial-document.pdf.js';
+import { StorageDisk } from '@nestjs/storage';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
 import { EInvoicingPlatformAdapter } from './e-invoicing-platform.adapter.js';
 import { buildFacturXml, FACTURX_FILENAME, facturXmp } from './factur-x.js';
 
 const quoteSelect = { select: { id: true, title: true, client: { select: { id: true, name: true } } } };
-const PAYMENT_TERM_DAYS = 30;
 
 const withReference = <T extends { number: number; issuedAt: Date; kind: InvoiceKind }>(invoice: T) => ({
   ...invoice,
@@ -37,6 +37,7 @@ export class InvoicesService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly platform: EInvoicingPlatformAdapter,
+    private readonly disk: StorageDisk,
   ) {}
 
   // shortcut: relevé périodique des statuts (un appel par facture en cours, chaque minute) ; passer aux webhooks B2Brouter quand l'API sera exposée publiquement.
@@ -229,7 +230,7 @@ export class InvoicesService implements OnModuleInit, OnModuleDestroy {
             amountDueCents: totalTtcCents - depositPaidCents,
             snapshot: snapshot,
             issuedAt,
-            dueAt: new Date(issuedAt.getTime() + PAYMENT_TERM_DAYS * 86_400_000),
+            dueAt: new Date(issuedAt.getTime() + quote.organization.paymentTermDays * 86_400_000),
             eInvoiceStatus: eInvoiceOperation(quote.client.type) === 'B2B' ? 'READY' : 'NOT_APPLICABLE',
           },
           omit: { snapshot: true },
@@ -286,7 +287,7 @@ export class InvoicesService implements OnModuleInit, OnModuleDestroy {
         };
     const buffer = await renderCommercialPdf(
       snapshot,
-      { ...header, reference, date: invoice.issuedAt },
+      { ...header, reference, date: invoice.issuedAt, logo: await loadLogo(this.disk, snapshot.organization.logoKey) },
       { name: FACTURX_FILENAME, content: xml, relationship: 'Alternative', xmp: facturXmp() },
     );
     return { buffer, filename: `${reference}.pdf`, invoice, snapshot, reference };

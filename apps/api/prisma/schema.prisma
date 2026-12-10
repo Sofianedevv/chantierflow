@@ -102,6 +102,16 @@ model Organization {
   decennialInsurer      String?   @map("decennial_insurer")
   decennialPolicyNumber String?   @map("decennial_policy_number")
   decennialCoverageZone String?   @map("decennial_coverage_zone")
+  // Règlement par virement, imprimé sur les factures et déclaré dans le Factur-X (BT-84 / BT-86).
+  iban                  String?
+  bic                   String?
+  // Conditions de règlement par défaut des factures ; null : mentions légales par défaut.
+  paymentTermDays       Int       @default(30) @map("payment_term_days")
+  earlyPaymentDiscount  String?   @map("early_payment_discount")
+  latePenaltyRate       String?   @map("late_penalty_rate")
+  recoveryFeeEuros      Int       @default(40) @map("recovery_fee_euros")
+  // Clé du logo sur le disque `files` (`<organizationId>/logo/…`).
+  logoKey               String?   @map("logo_key")
   // Dernier numéro de facture attribué ; incrémenté dans la transaction qui crée la facture (pas de trou).
   invoiceSequence       Int       @default(0) @map("invoice_sequence")
   // Série distincte pour les avoirs (AV-…), même principe.

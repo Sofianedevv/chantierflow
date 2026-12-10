@@ -12,7 +12,8 @@ import {
 } from '@chantierflow/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { buildSnapshot, snapshotQuoteInclude } from '../common/pdf/commercial-document.js';
-import { eur, renderCommercialPdf } from '../common/pdf/commercial-document.pdf.js';
+import { eur, loadLogo, renderCommercialPdf } from '../common/pdf/commercial-document.pdf.js';
+import { StorageDisk } from '@nestjs/storage';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const clientSelect = { select: { id: true, name: true } };
@@ -66,7 +67,10 @@ function priceQuote(items: QuoteItemInput[], globalDiscountBp: number, depositRa
 
 @Injectable()
 export class QuotesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly disk: StorageDisk,
+  ) {}
 
   list(organizationId: string) {
     return this.prisma.quote.findMany({ where: { organizationId }, include: { client: clientSelect }, orderBy: { createdAt: 'desc' } });
@@ -206,6 +210,7 @@ export class QuotesService {
       : 'Aucun acompte demandé.';
     const buffer = await renderCommercialPdf(buildSnapshot(quote), {
       kind: 'Devis',
+      logo: await loadLogo(this.disk, quote.organization.logoKey),
       reference,
       date: quote.createdAt,
       status: quoteStatusLabels[quote.status],

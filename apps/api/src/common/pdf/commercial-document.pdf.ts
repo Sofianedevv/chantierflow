@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { StreamableFile } from '@nestjs/common';
+import type { StorageDisk } from '@nestjs/storage';
 import PDFDocument from 'pdfkit';
 import { paymentTerms, type CommercialDocumentSnapshot } from './commercial-document.js';
 
@@ -12,7 +13,12 @@ export interface PdfHeader {
   paymentLines: string[];
   /** Facture : date d'échéance du règlement. */
   dueDate?: Date | null;
+  /** Logo PNG ou JPEG de l'entreprise (loadLogo). */
+  logo?: Buffer;
 }
+
+/** Octets du logo du snapshot ; un fichier disparu ou illisible ne bloque pas l'impression du document. */
+export const loadLogo = (disk: StorageDisk, key?: string | null) => (key ? disk.getBuffer(key).catch(() => undefined) : Promise.resolve(undefined));
 
 // Les polices standard PDF sont en WinAnsi : Intl insère des espaces fines insécables (U+202F) absentes de ce jeu.
 export const winAnsi = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ');
@@ -35,6 +41,7 @@ export function legalMentions(s: CommercialDocumentSnapshot, h: Pick<PdfHeader, 
   }
   if (h.kind === 'Facture') {
     if (h.dueDate) lines.push(`Date d'échéance du règlement : ${day(h.dueDate)}.`);
+    if (o.iban) lines.push(`Règlement par virement : IBAN ${o.iban.replace(/(.{4})(?!$)/g, '$1 ')}${o.bic ? `, BIC ${o.bic}` : ''}.`);
     lines.push(...paymentTerms(s).map((t) => t.text));
   }
   return lines;
@@ -75,6 +82,15 @@ export function renderCommercialPdf(s: CommercialDocumentSnapshot, h: PdfHeader,
 
   const top = doc.y;
   const o = s.organization;
+  if (h.logo) {
+    try {
+      doc.image(h.logo, 50, top, { fit: [140, 50] });
+      doc.y = top + 58;
+    } catch {
+      // Image corrompue : le document s'imprime sans logo.
+    }
+  }
+  doc.x = 50;
   doc.font(BOLD).fontSize(18).text(o.name, { width: 240 });
   doc.font(REGULAR).fontSize(9).fillColor('#555555');
   for (const line of [o.legalForm, o.address, o.siret && `SIRET ${o.siret}`, o.vatNumber && `TVA intracommunautaire ${o.vatNumber}`]) {

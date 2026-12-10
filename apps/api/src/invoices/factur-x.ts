@@ -135,6 +135,12 @@ export function buildFacturXml(inv: FacturXInvoice): string {
     '<ram:ApplicableHeaderTradeDelivery/>',
     '<ram:ApplicableHeaderTradeSettlement>',
     '<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>',
+    // Virement SEPA (58) vers le compte du vendeur : IBAN BT-84, BIC BT-86. Sans objet sur un avoir.
+    s.organization.iban && inv.kind !== 'CREDIT_NOTE'
+      ? `<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount>${el('IBANID', s.organization.iban)}</ram:PayeePartyCreditorFinancialAccount>` +
+        (s.organization.bic ? `<ram:PayeeSpecifiedCreditorFinancialInstitution>${el('BICID', s.organization.bic)}</ram:PayeeSpecifiedCreditorFinancialInstitution>` : '') +
+        '</ram:SpecifiedTradeSettlementPaymentMeans>'
+      : '',
     ...t.vatBreakdown.map((v) => `<ram:ApplicableTradeTax>${tax(v.vatRateBp, s, { base: v.baseCents, vat: v.vatCents })}</ram:ApplicableTradeTax>`),
     ...allowances,
     inv.dueAt ? `<ram:SpecifiedTradePaymentTerms><ram:DueDateDateTime>${date102(inv.dueAt)}</ram:DueDateDateTime></ram:SpecifiedTradePaymentTerms>` : '',

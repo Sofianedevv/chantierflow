@@ -46,7 +46,7 @@ const portalQuoteSelect = {
   organization: {
     select: {
       name: true, siret: true, phone: true, email: true, address: true, legalForm: true, vatNumber: true, vatExempt: true,
-      decennialInsurer: true, decennialPolicyNumber: true, decennialCoverageZone: true,
+      decennialInsurer: true, decennialPolicyNumber: true, decennialCoverageZone: true, logoKey: true,
     },
   },
   client: { select: { name: true } },
@@ -125,7 +125,9 @@ export class ClientPortalService {
     const interventions = await Promise.all(
       quote.interventions.map(async (i) => ({ ...i, photos: await withPhotoUrls(this.disk, i.photos) })),
     );
-    return { ...quote, interventions };
+    const { logoKey, ...organization } = quote.organization;
+    const logoUrl = logoKey && (await this.disk.signedUrl(logoKey, { expiresIn: '1h', disposition: 'inline' }));
+    return { ...quote, organization: { ...organization, logoUrl }, interventions };
   }
 
   async sign(token: string, { signerName }: SignQuoteInput, ip: string) {

@@ -491,6 +491,7 @@ describe('Devis, conversion en facture et PDF (e2e)', () => {
       // SIRET obligatoire pour facturer un professionnel ; fictif et unique (base partagée entre exécutions).
       name: 'Plomberie mentions', legalForm: 'SARL', siret: demoSiret(), vatNumber: 'fr 94 845123456', vatExempt: false, phone: '', email: '', address: '27 rue Paul Bert, 69003 Lyon',
       decennialInsurer: 'Mutuelle Bâtiment Assurances', decennialPolicyNumber: 'DEC-2026-458712', decennialCoverageZone: 'France métropolitaine',
+      paymentTermDays: 30, recoveryFeeEuros: 40,
     };
     await agent.put('/organization').send({ ...settings, vatNumber: '' }).expect(400);
     const saved = (await agent.put('/organization').send(settings).expect(200)).body as Body;

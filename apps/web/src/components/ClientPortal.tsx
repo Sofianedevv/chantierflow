@@ -17,7 +17,7 @@ type PortalQuote = Omit<Quote, "client" | "items" | "clientId"> & {
   depositPaidAt: string | null;
   declinedAt: string | null;
   declineReason: string | null;
-  organization: Organization;
+  organization: Omit<Organization, "eInvoiceAddress" | "iban" | "bic" | "paymentTermDays" | "earlyPaymentDiscount" | "latePenaltyRate" | "recoveryFeeEuros">;
   client: { name: string };
   items: QuoteItem[];
   interventions: { photos: Photo[] }[];
@@ -63,7 +63,13 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
         <header className="flex flex-col gap-6 border-b border-slate-200 p-5 sm:p-8">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span aria-hidden className="grid size-12 place-items-center rounded-xl bg-brand-600 text-xl font-bold text-white">{q.organization.name.charAt(0)}</span>
+              {org.logoUrl ? (
+                // URL signée temporaire : <img> simple. Le nom suit, le logo est décoratif.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={org.logoUrl} alt="" className="h-12 max-w-32 object-contain" />
+              ) : (
+                <span aria-hidden className="grid size-12 place-items-center rounded-xl bg-brand-600 text-xl font-bold text-white">{q.organization.name.charAt(0)}</span>
+              )}
               <div>
                 <p className="text-lg font-bold text-slate-950">{q.organization.name}</p>
                 <p className="flex items-center gap-1.5 text-sm text-slate-600"><FileText className="size-4" /> Devis</p>
@@ -218,7 +224,7 @@ export function ClientPortal({ params, searchParams }: { params: Promise<{ token
 }
 
 /** Mentions légales du devis, identiques à celles du PDF : franchise de TVA et assurance décennale. */
-function LegalFooter({ org, totalVatCents }: { org: Organization; totalVatCents: number }) {
+function LegalFooter({ org, totalVatCents }: { org: PortalQuote["organization"]; totalVatCents: number }) {
   const vatExempt = org.vatExempt && totalVatCents === 0;
   const decennial = org.decennialInsurer && org.decennialPolicyNumber;
   if (!vatExempt && !decennial) return null;

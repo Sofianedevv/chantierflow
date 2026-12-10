@@ -12,6 +12,7 @@ import { StorageDisk } from '@nestjs/storage';
 import Stripe from 'stripe';
 import { InvalidQuoteTransitionError, transitionQuote, type DeclineQuoteInput, type SignQuoteInput } from '@telio/shared';
 import { withPhotoUrls } from '../interventions/photo-urls.js';
+import { renderTelioEmail } from '../common/mail/mail-template.js';
 import { MailService } from '../common/mail/mail.service.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -106,14 +107,15 @@ export class ClientPortalService {
       (await this.mail.send({
         to: quote.client.email,
         subject: `Votre devis « ${quote.title} » - ${quote.organization.name}`,
-        text: [
-          `Bonjour ${quote.client.name},`,
-          '',
-          `${quote.organization.name} vous a transmis le devis « ${quote.title} ».`,
-          `Consultez-le, signez-le et suivez votre chantier ici : ${url}`,
-          '',
-          `Ce lien personnel est valable jusqu'au ${expiresAt.toLocaleDateString('fr-FR')}.`,
-        ].join('\n'),
+        ...renderTelioEmail({
+          badge: 'Espace client',
+          title: `Votre devis « ${quote.title} »`,
+          greeting: `Bonjour ${quote.client.name},`,
+          paragraphs: [`${quote.organization.name} vous a transmis le devis « ${quote.title} ». Consultez-le, signez-le et suivez votre chantier en ligne.`],
+          cta: { label: 'Consulter mon devis', url },
+          notes: [`Ce lien personnel est valable jusqu'au ${expiresAt.toLocaleDateString('fr-FR')}. Ne le transférez pas.`],
+          signature: quote.organization.name,
+        }),
       }));
     return { url, expiresAt, emailSent };
   }
@@ -172,12 +174,14 @@ export class ClientPortalService {
         this.mail.send({
           to: email,
           subject: `Devis refusé : « ${quote.title} »`,
-          text: [
-            `${quote.client.name} a refusé le devis « ${quote.title} » depuis le portail client.`,
-            reason ? `Motif : ${reason}` : 'Aucun motif indiqué.',
-            '',
-            `${process.env.WEB_URL ?? 'http://localhost:3000'}/dashboard/quotes/${quoteId}`,
-          ].join('\n'),
+          ...renderTelioEmail({
+            badge: 'Espace Artisan',
+            title: 'Devis refusé',
+            greeting: 'Bonjour,',
+            paragraphs: [`${quote.client.name} a refusé le devis « ${quote.title} » depuis le portail client.`, reason ? `Motif : ${reason}` : 'Aucun motif indiqué.'],
+            cta: { label: 'Voir le devis', url: `${process.env.WEB_URL ?? 'http://localhost:3000'}/dashboard/quotes/${quoteId}` },
+            notes: ['Vous recevez cet e-mail en tant que gérant de votre entreprise sur Telio.'],
+          }),
         }),
       ),
     );

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
-import { clientInputSchema, type AuthUser, type ClientInput } from '@chantierflow/shared';
+import { clientInputSchema, type AuthUser, type ClientInput } from '@telio/shared';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { Role } from '../generated/prisma/enums.js';
 import { ClientsService } from './clients.service.js';

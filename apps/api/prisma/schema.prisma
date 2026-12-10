@@ -2,7 +2,7 @@
 // Multi-tenant : chaque donnée métier porte organizationId ; les relations entre entités métier
 // passent par une clé composite (id, organizationId) pour interdire tout lien inter-organisation.
 // Les CHECK (montants >= 0, taux 0..10000) sont ajoutés en SQL dans la migration initiale.
-// Migrations : `npm run db:migrate -w @chantierflow/api`.
+// Migrations : `npm run db:migrate -w @telio/api`.
 
 generator client {
   provider            = "prisma-client"
@@ -20,7 +20,7 @@ enum Role {
   COLLABORATOR
 }
 
-// Doit rester aligné sur quoteStatusSchema (@chantierflow/shared).
+// Doit rester aligné sur quoteStatusSchema (@telio/shared).
 enum QuoteStatus {
   DRAFT
   SENT
@@ -33,7 +33,7 @@ enum QuoteStatus {
   CANCELLED
 }
 
-// Doit rester aligné sur depositMethodSchema (@chantierflow/shared). Sert aussi au règlement des factures.
+// Doit rester aligné sur depositMethodSchema (@telio/shared). Sert aussi au règlement des factures.
 enum DepositMethod {
   STRIPE
   TRANSFER
@@ -53,19 +53,19 @@ enum InvoiceStatus {
   CANCELLED
 }
 
-// Doit rester aligné sur invoiceKindSchema (@chantierflow/shared).
+// Doit rester aligné sur invoiceKindSchema (@telio/shared).
 enum InvoiceKind {
   INVOICE
   CREDIT_NOTE
 }
 
-// Doit rester aligné sur clientTypeSchema (@chantierflow/shared).
+// Doit rester aligné sur clientTypeSchema (@telio/shared).
 enum ClientType {
   INDIVIDUAL
   COMPANY
 }
 
-// Transmission e-invoicing (réforme 2026-2027) ; doit rester aligné sur eInvoiceStatusSchema (@chantierflow/shared).
+// Transmission e-invoicing (réforme 2026-2027) ; doit rester aligné sur eInvoiceStatusSchema (@telio/shared).
 // NOT_APPLICABLE : client particulier (B2C, e-reporting hors dépôt) ; READY : B2B à déposer sur la Plateforme Agréée.
 enum EInvoiceStatus {
   NOT_APPLICABLE
@@ -189,7 +189,7 @@ model Quote {
   status           QuoteStatus    @default(DRAFT)
   globalDiscountBp Int            @default(0) @map("global_discount_bp")
   depositRateBp    Int            @default(3000) @map("deposit_rate_bp")
-  // Totaux recalculés par computeQuoteTotals (@chantierflow/shared) à chaque modification des lignes.
+  // Totaux recalculés par computeQuoteTotals (@telio/shared) à chaque modification des lignes.
   subtotalHtCents  Int            @default(0) @map("subtotal_ht_cents")
   totalHtCents     Int            @default(0) @map("total_ht_cents")
   totalVatCents    Int            @default(0) @map("total_vat_cents")

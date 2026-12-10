@@ -4,7 +4,7 @@ import { Ban, Banknote, BookmarkPlus, Copy, FileCode, FileDown, HardHat, Library
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { canTransitionQuote, computeQuoteTotals, createQuoteSchema, VAT_RATES_BP, type QuoteItemType, type RecordDepositInput } from "@chantierflow/shared";
+import { canTransitionQuote, computeQuoteTotals, createQuoteSchema, VAT_RATES_BP, type QuoteItemType, type RecordDepositInput } from "@telio/shared";
 import { ClientForm } from "@/components/ClientForm";
 import { Drawer } from "@/components/Drawer";
 import { useApi } from "@/hooks/useApi";

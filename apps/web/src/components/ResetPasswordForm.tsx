@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { use, useState } from "react";
 import { useForm } from "react-hook-form";
-import { resetPasswordSchema, type ResetPasswordInput } from "@chantierflow/shared";
+import { resetPasswordSchema, type ResetPasswordInput } from "@telio/shared";
 import { ErrorNote } from "@/components/States";
 import { api } from "@/lib/api";
 

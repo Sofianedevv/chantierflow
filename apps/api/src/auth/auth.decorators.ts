@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
-import type { AuthUser } from '@chantierflow/shared';
+import type { AuthUser } from '@telio/shared';
 import type { Role } from '../generated/prisma/enums.js';
 
 export const IS_PUBLIC_KEY = 'isPublic';

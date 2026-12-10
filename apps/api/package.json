@@ -1,5 +1,5 @@
 {
-  "name": "@chantierflow/api",
+  "name": "@telio/api",
   "version": "0.0.1",
   "description": "",
   "author": "",
@@ -27,7 +27,7 @@
     "demo:reset": "tsx prisma/demo-reset.ts"
   },
   "dependencies": {
-    "@chantierflow/shared": "^0.0.1",
+    "@telio/shared": "^0.0.1",
     "@expo-google-fonts/inter": "^0.4.2",
     "@nestjs/common": "^12.0.1",
     "@nestjs/core": "^12.0.1",

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { quoteStatusSchema, type QuoteStatus } from "@chantierflow/shared";
+import { quoteStatusSchema, type QuoteStatus } from "@telio/shared";
 import { InvoiceTable } from "@/components/InvoiceTable";
 import { NewQuoteButton, QuoteTable } from "@/components/QuoteTable";
 import { Empty, ErrorNote, Loading } from "@/components/States";

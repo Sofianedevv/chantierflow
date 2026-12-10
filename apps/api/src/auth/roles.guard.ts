@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { AuthUser } from '@chantierflow/shared';
+import type { AuthUser } from '@telio/shared';
 import type { Role } from '../generated/prisma/enums.js';
 import { ROLES_KEY } from './auth.decorators.js';
 

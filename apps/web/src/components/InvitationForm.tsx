@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { useForm } from "react-hook-form";
-import { acceptInvitationSchema, type AcceptInvitationInput, type AuthUser } from "@chantierflow/shared";
+import { acceptInvitationSchema, type AcceptInvitationInput, type AuthUser } from "@telio/shared";
 import { ErrorNote, Loading } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
 import { api } from "@/lib/api";

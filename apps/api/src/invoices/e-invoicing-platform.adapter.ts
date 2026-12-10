@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { EInvoiceStatus } from '@chantierflow/shared';
+import type { EInvoiceStatus } from '@telio/shared';
 import { Injectable, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 
 export interface EInvoiceSubmission {

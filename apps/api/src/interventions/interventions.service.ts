@@ -11,7 +11,7 @@ import {
   type RequestPhotoUploadInput,
   type Role,
   type SignReceptionInput,
-} from '@chantierflow/shared';
+} from '@telio/shared';
 import { pdfFile } from '../common/pdf/commercial-document.pdf.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';

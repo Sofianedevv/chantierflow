@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { buffer } from 'node:stream/consumers';
 import { BadRequestException, ConflictException, Injectable, UnsupportedMediaTypeException } from '@nestjs/common';
 import { detectContentType, StorageDisk, StorageFileNotFoundError } from '@nestjs/storage';
-import { LOGO_CONTENT_TYPES, MAX_LOGO_BYTES, type OrganizationSettingsInput, type RequestLogoUploadInput } from '@chantierflow/shared';
+import { LOGO_CONTENT_TYPES, MAX_LOGO_BYTES, type OrganizationSettingsInput, type RequestLogoUploadInput } from '@telio/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isUniqueViolation } from '../prisma/prisma-errors.js';
 

@@ -11,7 +11,7 @@ export default function LoginPage() {
   return (
     <div className="grid flex-1 lg:grid-cols-2">
       <section className="hidden flex-col justify-between bg-slate-900 p-12 text-slate-300 lg:flex">
-        <Link href="/" aria-label="ChantierFlow, accueil"><Logo inverted /></Link>
+        <Link href="/" aria-label="Telio, accueil"><Logo inverted /></Link>
         <div className="max-w-md">
           <h1 className="text-4xl font-semibold text-white">Du devis à l&apos;encaissement, sans paperasse</h1>
           <ol className="mt-8 flex flex-col gap-4">

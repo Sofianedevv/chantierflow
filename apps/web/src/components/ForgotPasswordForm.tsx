@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { forgotPasswordSchema, type ForgotPasswordInput } from "@chantierflow/shared";
+import { forgotPasswordSchema, type ForgotPasswordInput } from "@telio/shared";
 import { api } from "@/lib/api";
 
 export function ForgotPasswordForm() {

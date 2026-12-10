@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import type { AuthUser } from "@chantierflow/shared";
+import type { AuthUser } from "@telio/shared";
 import { api } from "@/lib/api";
 
 /** Connexion au compte de démonstration, puis redirection selon le rôle. */

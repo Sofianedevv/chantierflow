@@ -1,4 +1,4 @@
-# ChantierFlow
+# Telio
 
 Devis, suivi de chantier et facturation pour les artisans du bâtiment.
 
@@ -6,7 +6,7 @@ Devis, suivi de chantier et facturation pour les artisans du bâtiment.
 
 Un plombier, un électricien ou un maçon passe ses soirées sur l'administratif : devis rédigés sous Word avec une TVA à 20 %, 10 % ou 5,5 % selon les travaux, acomptes relancés par SMS, photos de chantier perdues dans un téléphone, factures ressaisies à partir du devis. Les erreurs d'arrondi et les oublis d'acompte coûtent de l'argent. Les échanges avec le client (signature, paiement, procès-verbal de réception) restent dispersés.
 
-ChantierFlow réunit tout le cycle dans un seul outil :
+Telio réunit tout le cycle dans un seul outil :
 
 - **Devis** avec lignes main-d'œuvre / fournitures, remises, multi-taux de TVA, catalogue de prestations et PDF.
 - **Portail client** par lien signé : consultation, signature ou refus du devis, paiement de l'acompte par carte (Stripe), téléchargement des PDF.
@@ -16,14 +16,14 @@ ChantierFlow réunit tout le cycle dans un seul outil :
 
 ## Démo en 1 clic
 
-Le bouton « Tester la démo (1 clic) » de la page d'accueil appelle `POST /auth/demo` : l'API crée une **organisation jetable** pour le visiteur, avec clients, devis à tous les stades, factures et chantiers, puis ouvre une session. Chaque visiteur a ses propres données, sans interférence. Elles expirent au bout de 24 h et sont purgées (données et fichiers) à l'appel suivant ou par `npm run demo:reset -w @chantierflow/api`. L'endpoint est limité par IP, avec un plafond global de démos actives.
+Le bouton « Tester la démo (1 clic) » de la page d'accueil appelle `POST /auth/demo` : l'API crée une **organisation jetable** pour le visiteur, avec clients, devis à tous les stades, factures et chantiers, puis ouvre une session. Chaque visiteur a ses propres données, sans interférence. Elles expirent au bout de 24 h et sont purgées (données et fichiers) à l'appel suivant ou par `npm run demo:reset -w @telio/api`. L'endpoint est limité par IP, avec un plafond global de démos actives.
 
 ## Architecture
 
 ```
 apps/web         Next.js 16 (App Router), Tailwind 4, React Hook Form + Zod     → :3000
 apps/api         NestJS 12 (ESM), Prisma 7 + PostgreSQL, Vitest                   → :3001
-packages/shared  @chantierflow/shared : schémas Zod, types, règles métier pures
+packages/shared  @telio/shared : schémas Zod, types, règles métier pures
 ```
 
 ### Monorepo et contrats partagés
@@ -69,13 +69,13 @@ Prérequis : Node ≥ 22.12, Docker.
 npm install                                  # compile aussi packages/shared et génère le client Prisma
 cp apps/api/.env.example apps/api/.env       # puis renseigner JWT_SECRET
 docker compose up -d                         # PostgreSQL sur le port 5433
-npm run db:migrate -w @chantierflow/api      # prisma migrate dev
-npm run db:seed -w @chantierflow/api         # organisation de démonstration (idempotent)
+npm run db:migrate -w @telio/api      # prisma migrate dev
+npm run db:seed -w @telio/api         # organisation de démonstration (idempotent)
 npm run dev:api                              # http://localhost:3001
 npm run dev:web                              # http://localhost:3000
 ```
 
-Ouvrir http://localhost:3000 puis cliquer sur « Tester la démo ». Le seed crée aussi deux comptes fixes, `marc.durand@durand-plomberie.fr` (patron) et `lucas.petit@durand-plomberie.fr` (compagnon), avec le mot de passe `chantierflow` (ou `SEED_PASSWORD`).
+Ouvrir http://localhost:3000 puis cliquer sur « Tester la démo ». Le seed crée aussi deux comptes fixes, `marc.durand@durand-plomberie.fr` (patron) et `lucas.petit@durand-plomberie.fr` (compagnon), avec le mot de passe `telio` (ou `SEED_PASSWORD`).
 
 ### Variables d'environnement
 
@@ -88,7 +88,7 @@ API, `apps/api/.env` (modèle commenté : `apps/api/.env.example`) :
 | `PORT` | non | Port de l'API (3001) |
 | `WEB_URL` | non | URL du front pour les liens du portail client et des invitations (http://localhost:3000) |
 | `TRUST_PROXY` | non | Proxys de confiance (Express `trust proxy`), indispensable derrière un load balancer |
-| `SEED_PASSWORD` | non | Mot de passe des comptes du seed (`chantierflow`) |
+| `SEED_PASSWORD` | non | Mot de passe des comptes du seed (`telio`) |
 | `RESEND_API_KEY`, `MAIL_FROM` | non | Envoi des emails ; sans clé, ils sont écrits dans la console |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | non | Paiement d'acompte par carte ; en local : `stripe listen --forward-to localhost:3001/webhooks/stripe` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | non | « Continuer avec Google » ; sans ID ni secret, le bouton est désactivé. URI de redirection par défaut : `WEB_URL` + `/api/auth/google/callback` |
@@ -115,7 +115,7 @@ npm run lint
 npm run typecheck
 npm test                                   # tests unitaires (shared, api)
 npm run build
-npm run test:e2e -w @chantierflow/api      # base dédiée <base>_test, créée et migrée automatiquement
+npm run test:e2e -w @telio/api      # base dédiée <base>_test, créée et migrée automatiquement
 ```
 
 La CI GitHub Actions (`.github/workflows/ci.yml`) lance tout cela sur PostgreSQL, et vérifie en plus qu'une base vierge accepte les migrations puis le seed.

@@ -9,7 +9,7 @@ import {
   type QuoteStatus,
   type RecordDepositInput,
   type UpdateQuoteInput,
-} from '@chantierflow/shared';
+} from '@telio/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { buildSnapshot, snapshotQuoteInclude } from '../common/pdf/commercial-document.js';
 import { eur, loadLogo, renderCommercialPdf } from '../common/pdf/commercial-document.pdf.js';

@@ -5,7 +5,7 @@ import {
   type AuthUser,
   type CreateInvitationInput,
   type UpdateMemberRoleInput,
-} from '@chantierflow/shared';
+} from '@telio/shared';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { Role } from '../generated/prisma/enums.js';
 import { TeamService } from './team.service.js';

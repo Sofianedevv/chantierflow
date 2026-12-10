@@ -7,7 +7,7 @@ export default function Error({ error, retry }: { error: unknown; retry: () => v
   useEffect(() => console.error(error), [error]);
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-5 py-12">
-      <title>Erreur | ChantierFlow</title>
+      <title>Erreur | Telio</title>
       <Logo />
       <div role="alert">
         <h1 className="text-2xl font-bold sm:text-3xl">Une erreur inattendue est survenue</h1>

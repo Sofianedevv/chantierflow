@@ -14,7 +14,7 @@ import {
   type LoginInput,
   type RegisterInput,
   type ResetPasswordInput,
-} from '@chantierflow/shared';
+} from '@telio/shared';
 import { CurrentUser, Public } from './auth.decorators.js';
 import { SESSION_COOKIE, SESSION_TTL_SECONDS } from './auth.constants.js';
 import { AuthService } from './auth.service.js';

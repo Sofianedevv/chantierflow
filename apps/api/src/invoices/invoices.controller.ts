@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, StreamableFile } from '@nestjs/common';
-import { markInvoicePaidSchema, type AuthUser, type MarkInvoicePaidInput } from '@chantierflow/shared';
+import { markInvoicePaidSchema, type AuthUser, type MarkInvoicePaidInput } from '@telio/shared';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { pdfFile } from '../common/pdf/commercial-document.pdf.js';
 import { Role } from '../generated/prisma/enums.js';

@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { AuthUser, CreateInvitationInput, Role } from '@chantierflow/shared';
+import type { AuthUser, CreateInvitationInput, Role } from '@telio/shared';
 import { authUserSelect } from '../auth/auth.service.js';
 import { MailService } from '../common/mail/mail.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -41,11 +41,11 @@ export class TeamService {
     const url = invitationUrl(token);
     const emailSent = await this.mail.send({
       to: email,
-      subject: `Invitation à rejoindre ${organization.name} sur ChantierFlow`,
+      subject: `Invitation à rejoindre ${organization.name} sur Telio`,
       text: [
         'Bonjour,',
         '',
-        `${organization.name} vous invite à rejoindre son équipe sur ChantierFlow en tant que ${roleLabels[role]}.`,
+        `${organization.name} vous invite à rejoindre son équipe sur Telio en tant que ${roleLabels[role]}.`,
         `Choisissez votre mot de passe ici : ${url}`,
         '',
         `Ce lien personnel est valable jusqu'au ${expiresAt.toLocaleDateString('fr-FR')}.`,

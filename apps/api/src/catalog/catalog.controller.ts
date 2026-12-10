@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { catalogItemInputSchema, type AuthUser, type CatalogItemInput } from '@chantierflow/shared';
+import { catalogItemInputSchema, type AuthUser, type CatalogItemInput } from '@telio/shared';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { Role } from '../generated/prisma/enums.js';
 import { CatalogService } from './catalog.service.js';

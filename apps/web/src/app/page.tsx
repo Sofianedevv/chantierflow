@@ -10,7 +10,7 @@ import { ScrollReveal } from "@/components/ScrollReveal";
 import { quoteStatusLabels } from "@/lib/labels";
 
 export const metadata: Metadata = {
-  title: "ChantierFlow · Devis, suivi de chantier et facturation pour artisans",
+  title: "Telio · Devis, suivi de chantier et facturation pour artisans",
   description: "Devis signés en 2 minutes, chantiers suivis depuis le terrain, acompte encaissé via Stripe.",
 };
 
@@ -52,7 +52,7 @@ export default function Home() {
       <noscript><style>{"[data-reveal]{opacity:1!important;translate:none!important}"}</style></noscript>
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-slate-50/75 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:gap-6">
-          <Link href="/" aria-label="ChantierFlow, accueil"><Logo /></Link>
+          <Link href="/" aria-label="Telio, accueil"><Logo /></Link>
           <nav aria-label="Sections" className="hidden gap-1 lg:flex">
             {nav.map((n) => (
               <a key={n.href} href={n.href} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200/60 hover:text-slate-950">{n.label}</a>
@@ -77,7 +77,7 @@ export default function Home() {
               Devis signés en <span className="text-brand-600 tabular-nums">2</span> minutes, chantiers suivis depuis le terrain.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-slate-600">
-              ChantierFlow réunit devis, signature électronique, acompte en ligne, photos de chantier et facturation. Une seule app, du bureau à la camionnette.
+              Telio réunit devis, signature électronique, acompte en ligne, photos de chantier et facturation. Une seule app, du bureau à la camionnette.
             </p>
             <div id="demo" className="mt-8 flex scroll-mt-24 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:[&_.btn]:whitespace-nowrap">
               <div className="flex flex-col gap-2 max-sm:[&_.btn]:w-full">

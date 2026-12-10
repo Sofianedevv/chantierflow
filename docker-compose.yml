@@ -2,9 +2,9 @@ services:
   postgres:
     image: postgres:19-alpine
     environment:
-      POSTGRES_USER: chantierflow
-      POSTGRES_PASSWORD: chantierflow
-      POSTGRES_DB: chantierflow
+      POSTGRES_USER: telio
+      POSTGRES_PASSWORD: telio
+      POSTGRES_DB: telio
     ports:
       - '5433:5432' # 5432 is often taken by a local PostgreSQL install
     volumes:

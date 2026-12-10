@@ -9,7 +9,7 @@ import {
   type AuthUser,
   type OrganizationSettingsFormValues,
   type OrganizationSettingsInput,
-} from "@chantierflow/shared";
+} from "@telio/shared";
 import { ErrorNote, Loading } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/hooks/useToast";

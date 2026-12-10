@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { ArrowLeft, Camera, FileDown, MapPin, Navigation, Phone } from "lucide-react";
 import { use, useState } from "react";
-import { interventionStatusOf, interventionStatusSchema, MAX_PHOTO_BYTES, type InterventionStatus } from "@chantierflow/shared";
+import { interventionStatusOf, interventionStatusSchema, MAX_PHOTO_BYTES, type InterventionStatus } from "@telio/shared";
 import { BeforeAfter } from "@/components/PhotoGallery";
 import { ReceptionForm } from "@/components/ReceptionForm";
 import { ErrorNote, Loading, StatusBadge } from "@/components/States";

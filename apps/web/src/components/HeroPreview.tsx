@@ -1,7 +1,7 @@
 "use client";
 import { Bath, Camera, CircleCheck, CreditCard } from "lucide-react";
 import { useState } from "react";
-import { computeQuoteTotals, type QuoteItemInput } from "@chantierflow/shared";
+import { computeQuoteTotals, type QuoteItemInput } from "@telio/shared";
 import { eur, pct } from "@/lib/api";
 
 // Devis fictif chiffré par le même moteur que l'éditeur et l'API (centimes, millièmes, points de base).

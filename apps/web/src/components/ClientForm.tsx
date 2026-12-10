@@ -2,7 +2,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { clientInputSchema, clientTypeSchema, type ClientFormValues, type ClientInput } from "@chantierflow/shared";
+import { clientInputSchema, clientTypeSchema, type ClientFormValues, type ClientInput } from "@telio/shared";
 import { api } from "@/lib/api";
 import { clientTypeLabels } from "@/lib/labels";
 import type { Client } from "@/lib/types";

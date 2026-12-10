@@ -2,7 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import type { AuthUser } from '@chantierflow/shared';
+import type { AuthUser } from '@telio/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { IS_PUBLIC_KEY } from './auth.decorators.js';
 import { SESSION_COOKIE } from './auth.constants.js';

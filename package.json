@@ -1,5 +1,5 @@
 {
-  "name": "chantierflow",
+  "name": "telio",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -9,9 +9,9 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "postinstall": "npm run build -w @chantierflow/shared && npm run db:generate -w @chantierflow/api",
-    "dev:web": "npm run dev -w @chantierflow/web",
-    "dev:api": "npm run start:dev -w @chantierflow/api",
+    "postinstall": "npm run build -w @telio/shared && npm run db:generate -w @telio/api",
+    "dev:web": "npm run dev -w @telio/web",
+    "dev:api": "npm run start:dev -w @telio/api",
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",

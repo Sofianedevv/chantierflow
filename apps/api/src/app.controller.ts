@@ -1,5 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
-import type { Health } from '@chantierflow/shared';
+import type { Health } from '@telio/shared';
 import { AppService } from './app.service.js';
 import { Public } from './auth/auth.decorators.js';
 

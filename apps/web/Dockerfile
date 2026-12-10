@@ -5,13 +5,13 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-RUN npm ci --ignore-scripts -w @chantierflow/shared -w @chantierflow/web
+RUN npm ci --ignore-scripts -w @telio/shared -w @telio/web
 COPY packages/shared packages/shared
 COPY apps/web apps/web
 # Les rewrites de next.config sont figées au build : l'URL interne de l'API doit être connue ici.
 ARG API_URL=http://localhost:3001
 ENV API_URL=$API_URL NEXT_TELEMETRY_DISABLED=1
-RUN npm run build -w @chantierflow/shared && npm run build -w @chantierflow/web
+RUN npm run build -w @telio/shared && npm run build -w @telio/web
 
 FROM node:22-alpine
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000

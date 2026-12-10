@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { formatInvoiceNumber, type ClientInput } from '@chantierflow/shared';
+import { formatInvoiceNumber, type ClientInput } from '@telio/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const clientSelect = { id: true, type: true, name: true, email: true, phone: true, address: true, siret: true, eInvoiceAddress: true } as const;

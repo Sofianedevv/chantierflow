@@ -1,5 +1,5 @@
 import { Controller, Get, Put, Req, Res } from '@nestjs/common';
-import { MAX_PHOTO_BYTES } from '@chantierflow/shared';
+import { MAX_PHOTO_BYTES } from '@telio/shared';
 import { receiveSignedUpload, serveSignedUrl, StorageDisk } from '@nestjs/storage';
 import type { Request, Response } from 'express';
 import { Public } from '../../auth/auth.decorators.js';

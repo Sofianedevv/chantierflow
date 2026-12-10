@@ -6,7 +6,7 @@ const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin
 
 export const metadata: Metadata = {
   // Le template s'applique aux segments enfants ; la landing (même segment) garde son titre complet.
-  title: { template: "%s | ChantierFlow", default: "ChantierFlow" },
+  title: { template: "%s | Telio", default: "Telio" },
   description: "Devis, chantiers et factures pour artisans",
 };
 // cover : la barre basse terrain se cale sur les zones sûres (encoche, barre d'accueil iOS).

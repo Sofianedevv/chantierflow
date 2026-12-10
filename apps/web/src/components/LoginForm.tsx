@@ -5,11 +5,13 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { loginSchema, type AuthUser, type LoginInput } from "@chantierflow/shared";
 import { DemoButton } from "@/components/DemoButton";
+import { RegisterForm } from "@/components/RegisterForm";
 import { api } from "@/lib/api";
 
 export function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState<string>();
+  const [signup, setSignup] = useState(false);
   const { register, handleSubmit, formState } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
 
   const enter = (user: AuthUser) => router.push(user.role === "OWNER" ? "/dashboard" : "/terrain");
@@ -27,7 +29,14 @@ export function LoginForm() {
       <div className="flex items-center gap-3 text-sm text-slate-600">
         <span className="h-px flex-1 bg-slate-300" /> ou avec votre compte <span className="h-px flex-1 bg-slate-300" />
       </div>
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit((v) => run(api<AuthUser>("/auth/login", { json: v })))} noValidate>
+      <div role="group" aria-label="Mode" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm font-medium">
+        {(["Connexion", "Créer un compte"] as const).map((label, i) => (
+          <button key={label} type="button" aria-pressed={signup === (i === 1)} onClick={() => setSignup(i === 1)} className={`rounded-md py-2 ${signup === (i === 1) ? "bg-white shadow-sm" : "text-slate-600"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {signup ? <RegisterForm onDone={enter} /> : <form className="flex flex-col gap-4" onSubmit={handleSubmit((v) => run(api<AuthUser>("/auth/login", { json: v })))} noValidate>
         <div>
           <label className="label" htmlFor="email">Email</label>
           <input id="email" type="email" autoComplete="email" className="input" {...register("email")} />
@@ -39,7 +48,7 @@ export function LoginForm() {
         </div>
         <button className="btn" aria-busy={formState.isSubmitting} disabled={formState.isSubmitting}>Se connecter</button>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      </form>
+      </form>}
     </div>
   );
 }

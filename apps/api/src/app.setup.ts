@@ -8,5 +8,6 @@ export function configureApp(app: INestApplication): void {
     new StandardSchemaValidationPipe(),
   );
   // La session est un cookie : refuser les requêtes cross-origin qui modifient l'état.
-  app.enableCsrfProtection();
+  // Le rewrite /api du front réécrit Host vers l'API : sans ceci, un navigateur qui n'envoie qu'Origin (sans Sec-Fetch-Site) reçoit 403.
+  app.enableCsrfProtection({ trustedOrigins: [new URL(process.env.WEB_URL ?? 'http://localhost:3000').origin] });
 }

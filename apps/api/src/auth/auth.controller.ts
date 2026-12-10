@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import { Body, Controller, Cookies, Get, HttpCode, Logger, Param, Post, Query, Redirect, Res, UseGuards } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import {
@@ -13,9 +14,15 @@ import {
 import { CurrentUser, Public } from './auth.decorators.js';
 import { SESSION_COOKIE, SESSION_TTL_SECONDS } from './auth.constants.js';
 import { AuthService } from './auth.service.js';
+import { fetchGoogleProfile, GOOGLE_STATE_COOKIE, GOOGLE_STATE_TTL_SECONDS, googleAuthUrl, googleEnabled } from './google-oauth.js';
+
+// Chemins relatifs : la réponse traverse le proxy /api du front, le navigateur les résout sur l'origine du site.
+const loginError = (code: string) => ({ url: `/login?error=${code}` });
 
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly auth: AuthService,
     private readonly adapterHost: HttpAdapterHost,
@@ -41,6 +48,47 @@ export class AuthController {
   @HttpCode(200)
   async demo(@Res({ passthrough: true }) res: unknown) {
     return this.startSession(res, await this.auth.demo());
+  }
+
+  /** Le front n'affiche « Continuer avec Google » que si les clés sont configurées. */
+  @Public()
+  @Get('providers')
+  providers() {
+    return { googleEnabled: googleEnabled() };
+  }
+
+  @Public()
+  @Get('google')
+  @Redirect()
+  google(@Res({ passthrough: true }) res: unknown) {
+    if (!googleEnabled()) return loginError('google_unavailable');
+    // Anti-CSRF : la valeur revient dans l'URL de retour et doit égaler ce cookie, illisible par un autre site.
+    const state = randomBytes(24).toString('base64url');
+    this.adapterHost.httpAdapter.setCookie(res, GOOGLE_STATE_COOKIE, state, { ...this.cookieOptions, maxAge: GOOGLE_STATE_TTL_SECONDS });
+    return { url: googleAuthUrl(state) };
+  }
+
+  @Public()
+  @Get('google/callback')
+  @Redirect()
+  async googleCallback(
+    @Query('code') code: string | undefined,
+    @Query('state') state: string | undefined,
+    @Query('error') error: string | undefined,
+    @Cookies(GOOGLE_STATE_COOKIE) expectedState: string | undefined,
+    @Res({ passthrough: true }) res: unknown,
+  ) {
+    this.adapterHost.httpAdapter.clearCookie(res, GOOGLE_STATE_COOKIE, this.cookieOptions);
+    if (!googleEnabled()) return loginError('google_unavailable');
+    if (error === 'access_denied') return loginError('google_cancelled');
+    if (!code || !state || state !== expectedState) return loginError('google');
+    try {
+      const user = await this.startSession(res, await this.auth.google(await fetchGoogleProfile(code)));
+      return { url: user.role === 'OWNER' ? '/dashboard' : '/terrain' };
+    } catch (e) {
+      this.logger.warn(`Connexion Google refusée : ${String(e)}`);
+      return loginError('google');
+    }
   }
 
   @Public()
@@ -69,12 +117,10 @@ export class AuthController {
   }
 
   private async startSession(res: unknown, user: AuthUser): Promise<AuthUser> {
-    this.adapterHost.httpAdapter.setCookie(res, SESSION_COOKIE, await this.auth.signToken(user), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: SESSION_TTL_SECONDS,
-    });
+    this.adapterHost.httpAdapter.setCookie(res, SESSION_COOKIE, await this.auth.signToken(user), { ...this.cookieOptions, maxAge: SESSION_TTL_SECONDS });
     return user;
   }
+
+  // Lax : le cookie part avec la navigation de retour depuis Google (GET de premier niveau).
+  private readonly cookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const };
 }

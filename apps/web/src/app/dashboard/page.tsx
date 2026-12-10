@@ -6,7 +6,7 @@ import { NewQuoteButton, QuoteTable } from "@/components/QuoteTable";
 import { Empty, ErrorNote, Loading } from "@/components/States";
 import { useApi } from "@/hooks/useApi";
 import { eur } from "@/lib/api";
-import type { Invoice, Quote } from "@/lib/types";
+import type { Invoice, Organization, Quote } from "@/lib/types";
 
 const sum = (quotes: Quote[], cents: (q: Quote) => number = (q) => q.totalTtcCents) => quotes.reduce((s, q) => s + cents(q), 0);
 const isIn = (...statuses: QuoteStatus[]) => (q: Quote) => statuses.includes(q.status);
@@ -48,6 +48,7 @@ function Kpis({ quotes }: { quotes: Quote[] }) {
 export default function DashboardPage() {
   const { data: quotes, error } = useApi<Quote[]>("/quotes");
   const { data: invoices } = useApi<Invoice[]>("/invoices");
+  const { data: org } = useApi<Organization>("/organization");
 
   return (
     <div className="flex flex-col gap-8">
@@ -58,6 +59,14 @@ export default function DashboardPage() {
         </div>
         <NewQuoteButton />
       </header>
+      {org && !org.siret && (
+        <p className="card flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          Complétez le SIRET de {org.name} : il figure obligatoirement sur vos devis et factures.
+          <Link href="/dashboard/settings" className="inline-flex items-center gap-1 font-semibold text-amber-900 underline underline-offset-2">
+            Paramètres de l&apos;entreprise <ArrowRight className="size-4" />
+          </Link>
+        </p>
+      )}
       {error && <ErrorNote>{error}</ErrorNote>}
       {!quotes && !error && <Loading rows={3} />}
       {quotes && <Kpis quotes={quotes} />}

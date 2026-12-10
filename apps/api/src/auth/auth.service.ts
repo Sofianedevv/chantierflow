@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { hashInvitationToken } from '../team/invitation-token.js';
 import { DEMO_TTL_MS, purgeOrganizations, seedDemoOrganization } from '../demo/demo-data.js';
 import { MAX_ACTIVE_DEMOS } from './auth.constants.js';
+import type { GoogleProfile } from './google-oauth.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 export const authUserSelect = {
@@ -52,9 +53,28 @@ export class AuthService {
 
   async login({ email, password }: LoginInput): Promise<AuthUser> {
     const found = await this.prisma.user.findUnique({ where: { email }, select: { ...authUserSelect, passwordHash: true } });
+    // Compte Google sans mot de passe (passwordHash null) : même rejet, même durée qu'un email inconnu.
     const valid = await verifyPassword(password, found?.passwordHash ?? (await dummyHash));
     if (!found || !valid) throw new UnauthorizedException('Identifiants invalides');
     return { id: found.id, email: found.email, name: found.name, role: found.role, organizationId: found.organizationId };
+  }
+
+  /** Compte existant (même Google ID ou même email, vérifié par Google) : lié puis connecté. Sinon : entreprise + OWNER créés. */
+  async google({ sub, email, name, givenName, picture }: GoogleProfile): Promise<AuthUser> {
+    const linked = await this.prisma.user.findUnique({ where: { googleId: sub }, select: authUserSelect });
+    if (linked) return linked;
+    const byEmail = await this.prisma.user.findUnique({ where: { email }, select: { ...authUserSelect, googleId: true } });
+    if (byEmail) {
+      const { googleId, ...user } = byEmail;
+      if (googleId) throw new UnauthorizedException('Email déjà lié à un autre compte Google');
+      await this.prisma.user.update({ where: { id: user.id }, data: { googleId: sub, avatarUrl: picture } });
+      return user;
+    }
+    // Création imbriquée : une seule requête, donc atomique. Le SIRET reste à compléter dans les paramètres.
+    return this.prisma.user.create({
+      data: { email, name, googleId: sub, avatarUrl: picture, role: 'OWNER', organization: { create: { name: `Entreprise de ${givenName || name}` } } },
+      select: authUserSelect,
+    });
   }
 
   /** Chaque visiteur reçoit sa propre organisation de démo, jetable : personne ne voit les modifications d'un autre. */

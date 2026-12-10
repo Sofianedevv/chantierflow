@@ -119,6 +119,86 @@ describe('Auth, RBAC et isolation multi-tenant (e2e)', () => {
       .expect(409);
   });
 
+  describe('Continuer avec Google', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+    });
+
+    const enableGoogle = () => {
+      vi.stubEnv('GOOGLE_CLIENT_ID', 'client-e2e');
+      vi.stubEnv('GOOGLE_CLIENT_SECRET', 'secret-e2e');
+    };
+    // Réponse du token endpoint de Google : l'ID token n'est lu que pour ses claims (reçu en direct, en HTTPS).
+    const mockGoogle = (claims: Record<string, unknown>) => {
+      const payload = Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'client-e2e', exp: Date.now() / 1000 + 300, email_verified: true, ...claims })).toString('base64url');
+      return vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ id_token: `e30.${payload}.sig` }));
+    };
+    /** Parcours navigateur : /auth/google pose le cookie `state`, Google revient sur le callback avec le code. */
+    const googleLogin = async (claims: Record<string, unknown>) => {
+      const agent = request.agent(app.getHttpServer());
+      const start = await agent.get('/auth/google').expect(302);
+      const authorize = new URL(start.get('Location')!);
+      expect(authorize.origin).toBe('https://accounts.google.com');
+      const fetch = mockGoogle(claims);
+      const callback = await agent.get('/auth/google/callback').query({ code: 'code-e2e', state: authorize.searchParams.get('state') }).expect(302);
+      return { agent, callback, fetch };
+    };
+
+    it('sans clés : désactivé, sans planter', async () => {
+      vi.stubEnv('GOOGLE_CLIENT_ID', '');
+      expect((await request(app.getHttpServer()).get('/auth/providers').expect(200)).body).toEqual({ googleEnabled: false });
+      const res = await request(app.getHttpServer()).get('/auth/google').expect(302);
+      expect(res.get('Location')).toBe('/login?error=google_unavailable');
+    });
+
+    it("nouveau compte : crée l'entreprise et son OWNER, puis ouvre la session", async () => {
+      enableGoogle();
+      expect((await request(app.getHttpServer()).get('/auth/providers').expect(200)).body).toEqual({ googleEnabled: true });
+      const { agent, callback, fetch } = await googleLogin({ sub: `g-new-${run}`, email: email('Google-New').toUpperCase(), name: 'Léa Martin', given_name: 'Léa', picture: 'https://lh3.test/a.png' });
+      expect(fetch).toHaveBeenCalledWith('https://oauth2.googleapis.com/token', expect.objectContaining({ method: 'POST' }));
+      expect(callback.get('Location')).toBe('/dashboard');
+      expect(callback.get('Set-Cookie')?.some((c) => /^access_token=.+HttpOnly/i.test(c))).toBe(true);
+
+      const me = (await agent.get('/auth/me').expect(200)).body as AuthUser;
+      expect(me).toMatchObject({ role: 'OWNER', name: 'Léa Martin', email: email('google-new') });
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: me.id }, include: { organization: true } });
+      expect(user).toMatchObject({ googleId: `g-new-${run}`, avatarUrl: 'https://lh3.test/a.png', passwordHash: null });
+      expect(user.organization).toMatchObject({ name: 'Entreprise de Léa', siret: null, demoExpiresAt: null });
+
+      // Sans mot de passe, la connexion classique est refusée.
+      await request(app.getHttpServer()).post('/auth/login').send({ email: email('google-new'), password: 'nimporte-quoi' }).expect(401);
+      // Second passage : même compte, pas de nouvelle entreprise.
+      const again = await googleLogin({ sub: `g-new-${run}`, email: email('google-new'), name: 'Léa Martin' });
+      expect((await again.agent.get('/auth/me').expect(200)).body).toMatchObject({ id: me.id });
+      expect(await prisma.organization.count({ where: { users: { some: { email: email('google-new') } } } })).toBe(1);
+    });
+
+    it("compte existant par email : lie le Google ID et connecte, sans changer d'entreprise", async () => {
+      enableGoogle();
+      const { user: existing } = await registerOrg('google-link');
+      const { agent, callback } = await googleLogin({ sub: `g-link-${run}`, email: email('google-link'), name: 'Autre nom' });
+      expect(callback.get('Location')).toBe('/dashboard');
+      expect((await agent.get('/auth/me').expect(200)).body).toEqual(existing);
+      expect(await prisma.user.findUniqueOrThrow({ where: { id: existing.id } })).toMatchObject({ googleId: `g-link-${run}`, name: `Patron google-link` });
+      // Le mot de passe reste valable.
+      await request(app.getHttpServer()).post('/auth/login').send({ email: email('google-link'), password }).expect(200);
+    });
+
+    it("refuse un state absent ou falsifié, un email non vérifié et l'annulation", async () => {
+      enableGoogle();
+      const forged = await request(app.getHttpServer()).get('/auth/google/callback').query({ code: 'x', state: 'forge' }).expect(302);
+      expect(forged.get('Location')).toBe('/login?error=google');
+      const cancelled = await request(app.getHttpServer()).get('/auth/google/callback').query({ error: 'access_denied' }).expect(302);
+      expect(cancelled.get('Location')).toBe('/login?error=google_cancelled');
+
+      const unverified = await googleLogin({ sub: `g-unverified-${run}`, email: email('google-unverified'), email_verified: false });
+      expect(unverified.callback.get('Location')).toBe('/login?error=google');
+      expect(unverified.callback.get('Set-Cookie')?.some((c) => c.startsWith('access_token='))).toBeFalsy();
+      expect(await prisma.user.count({ where: { email: email('google-unverified') } })).toBe(0);
+    });
+  });
+
   it('un COLLABORATOR voit les chantiers mais reçoit 403 sur devis, factures et équipe', async () => {
     const { agent: owner, user: ownerUser } = await registerOrg('rbac');
     const { agent: collab, user: created } = await inviteMember(app, owner, email('apprenti'));

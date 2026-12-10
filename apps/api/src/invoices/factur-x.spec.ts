@@ -116,6 +116,24 @@ describe('buildFacturXml', () => {
     expect(individual).toContain('<ram:Content>B2C</ram:Content><ram:SubjectCode>BAR</ram:SubjectCode>');
   });
 
+  it('déclare le virement vers l’IBAN / BIC du vendeur et reprend ses conditions de règlement', () => {
+    expect(xml).not.toContain('SpecifiedTradeSettlementPaymentMeans');
+    const organization = { ...snapshot.organization, iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP', earlyPaymentDiscount: '2 % sous 8 jours.', latePenaltyRate: '12 % l’an', recoveryFeeEuros: 60 };
+    const paid = buildFacturXml({ ...invoice, snapshot: { ...snapshot, organization } });
+    assertWellFormed(paid);
+    expect(paid).toContain(
+      '<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>\n<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode>' +
+        '<ram:PayeePartyCreditorFinancialAccount><ram:IBANID>FR7630006000011234567890189</ram:IBANID></ram:PayeePartyCreditorFinancialAccount>' +
+        '<ram:PayeeSpecifiedCreditorFinancialInstitution><ram:BICID>AGRIFRPP</ram:BICID></ram:PayeeSpecifiedCreditorFinancialInstitution></ram:SpecifiedTradeSettlementPaymentMeans>',
+    );
+    expect(values(paid, 'Content')).toEqual(expect.arrayContaining([
+      'Escompte pour règlement anticipé : 2 % sous 8 jours.',
+      'En cas de retard de paiement, des pénalités sont exigibles dès le jour suivant la date d’échéance, au taux de 12 % l’an.',
+      'Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : 60 € (art. L441-10 du Code de commerce).',
+    ]));
+    expect(buildFacturXml({ ...invoice, kind: 'CREDIT_NOTE', snapshot: { ...snapshot, organization } })).not.toContain('IBANID');
+  });
+
   it('ventile la TVA à 20 %, 10 % et 5,5 % avec la remise globale répartie par taux', () => {
     const breakdown = [...xml.matchAll(/<ram:ApplicableTradeTax><ram:CalculatedAmount>([\d.]+)<\/ram:CalculatedAmount><ram:TypeCode>VAT<\/ram:TypeCode><ram:BasisAmount>([\d.]+)<\/ram:BasisAmount><ram:CategoryCode>S<\/ram:CategoryCode><ram:RateApplicablePercent>([\d.]+)</g)]
       .map(([, vat, base, rate]) => [rate, base, vat]);
@@ -254,7 +272,7 @@ describe('InvoicesService.syncEInvoiceStatuses', () => {
   it('ne met à jour que les factures dont la PA signale un changement', async () => {
     const prisma = { invoice: { findMany: vi.fn().mockResolvedValue(pending), update: vi.fn() } };
     const platform = { submit: vi.fn(), status: (flowId: string) => Promise.resolve(updates[flowId]) };
-    await new InvoicesService(prisma as never, {} as never, platform).syncEInvoiceStatuses();
+    await new InvoicesService(prisma as never, {} as never, platform, {} as never).syncEInvoiceStatuses();
     expect(prisma.invoice.update).toHaveBeenCalledExactlyOnceWith({ where: { id: 'a' }, data: { eInvoiceStatus: 'REFUSED', eInvoiceStatusReason: 'Doublon' } });
   });
 });

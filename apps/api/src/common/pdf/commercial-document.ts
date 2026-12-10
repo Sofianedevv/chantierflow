@@ -16,6 +16,13 @@ export type CommercialDocumentSnapshot = {
     decennialInsurer?: string | null;
     decennialPolicyNumber?: string | null;
     decennialCoverageZone?: string | null;
+    iban?: string | null;
+    bic?: string | null;
+    paymentTermDays?: number;
+    earlyPaymentDiscount?: string | null;
+    latePenaltyRate?: string | null;
+    recoveryFeeEuros?: number;
+    logoKey?: string | null;
   };
   client: { name: string; email: string | null; phone: string | null; address: string | null; siret?: string | null; eInvoiceAddress?: string | null; type?: ClientType };
   title: string;
@@ -34,18 +41,23 @@ export type CommercialDocumentSnapshot = {
 export function paymentTerms(s: CommercialDocumentSnapshot): { code: 'AAB' | 'PMD' | 'PMT'; text: string }[] {
   // Snapshots antérieurs sans type : le SIRET n'est conservé que pour un professionnel.
   const professional = (s.client.type ?? (s.client.siret ? 'COMPANY' : 'INDIVIDUAL')) === 'COMPANY';
+  // Conditions saisies dans les paramètres de l'entreprise, sinon les mentions légales par défaut.
+  const { earlyPaymentDiscount: discount, latePenaltyRate: rate, recoveryFeeEuros = 40 } = s.organization;
+  const sentence = (t: string) => t.replace(/\.$/, '');
   return [
-    { code: 'AAB', text: 'Pas d’escompte pour règlement anticipé.' },
+    { code: 'AAB', text: discount ? `Escompte pour règlement anticipé : ${sentence(discount)}.` : 'Pas d’escompte pour règlement anticipé.' },
     {
       code: 'PMD',
       text:
         'En cas de retard de paiement, des pénalités sont exigibles dès le jour suivant la date d’échéance, ' +
-        (professional
-          ? 'au taux d’intérêt appliqué par la BCE à son opération de refinancement la plus récente majoré de 10 points.'
-          : 'au taux de l’intérêt légal en vigueur.'),
+        (rate
+          ? `au taux de ${sentence(rate)}.`
+          : professional
+            ? 'au taux d’intérêt appliqué par la BCE à son opération de refinancement la plus récente majoré de 10 points.'
+            : 'au taux de l’intérêt légal en vigueur.'),
     },
     ...(professional
-      ? [{ code: 'PMT' as const, text: 'Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : 40 € (art. L441-10 du Code de commerce).' }]
+      ? [{ code: 'PMT' as const, text: `Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : ${recoveryFeeEuros} € (art. L441-10 du Code de commerce).` }]
       : []),
   ];
 }
@@ -55,6 +67,7 @@ export const snapshotQuoteInclude = {
     select: {
       name: true, siret: true, eInvoiceAddress: true, address: true, legalForm: true, vatNumber: true, vatExempt: true,
       decennialInsurer: true, decennialPolicyNumber: true, decennialCoverageZone: true,
+      iban: true, bic: true, paymentTermDays: true, earlyPaymentDiscount: true, latePenaltyRate: true, recoveryFeeEuros: true, logoKey: true,
     },
   },
   client: { select: { name: true, email: true, phone: true, address: true, siret: true, eInvoiceAddress: true, type: true } },

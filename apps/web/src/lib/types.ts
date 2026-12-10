@@ -55,6 +55,14 @@ export type Organization = {
   decennialInsurer: string | null;
   decennialPolicyNumber: string | null;
   decennialCoverageZone: string | null;
+  iban: string | null;
+  bic: string | null;
+  paymentTermDays: number;
+  earlyPaymentDiscount: string | null;
+  latePenaltyRate: string | null;
+  recoveryFeeEuros: number;
+  /** URL de lecture signée (1 h), null sans logo. */
+  logoUrl: string | null;
 };
 export type CatalogItem = { id: string; type: QuoteItemType; label: string; unitPriceCents: number; vatRateBp: number };
 export type ClientDetail = Required<Client> & { quotes: Quote[]; invoices: Invoice[] };
